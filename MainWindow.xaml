@@ -1,0 +1,200 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="Krypt.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <Grid Background="Transparent">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="48" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid x:Name="TitleBar"
+              Grid.Row="0"
+              Padding="16,0,0,0"
+              Background="Transparent">
+
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Grid.Column="0"
+                        Orientation="Horizontal"
+                        Spacing="10"
+                        VerticalAlignment="Center">
+
+                <Image x:Name="TitleLogo" Width="20" Height="20" VerticalAlignment="Center" />
+
+                <TextBlock Text="Krypt"
+                           FontSize="14"
+                           FontWeight="SemiBold"
+                           VerticalAlignment="Center"
+                           Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+
+                <TextBlock x:Name="TitleVersion"
+                           FontSize="11"
+                           VerticalAlignment="Center"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+
+                <Border Style="{StaticResource Badge}" VerticalAlignment="Center">
+                    <TextBlock Style="{StaticResource BadgeText}" Text="BETA" />
+                </Border>
+            </StackPanel>
+
+        </Grid>
+
+        <NavigationView x:Name="Nav"
+                        Grid.Row="1"
+                        PaneDisplayMode="Auto"
+                        OpenPaneLength="304"
+                        CompactPaneLength="48"
+                        IsSettingsVisible="False"
+                        IsBackButtonVisible="Collapsed"
+                        AlwaysShowHeader="False"
+                        SelectionFollowsFocus="Disabled"
+                        Background="Transparent"
+                        PaneOpened="Nav_PaneStateChanged"
+                         PaneClosed="Nav_PaneStateChanged"
+                         DisplayModeChanged="Nav_DisplayModeChanged"
+                         SelectionChanged="Nav_SelectionChanged">
+
+            <NavigationView.PaneHeader>
+                <AutoSuggestBox x:Name="SearchBox"
+                                PlaceholderText="Search settings"
+                                ToolTipService.ToolTip="type and it jumps there"
+                                QueryIcon="Find"
+                                Margin="2,2,8,4"
+                                TextChanged="Search_TextChanged"
+                                SuggestionChosen="Search_SuggestionChosen"
+                                QuerySubmitted="Search_QuerySubmitted" />
+            </NavigationView.PaneHeader>
+
+            <NavigationView.MenuItems>
+                <NavigationViewItem Content="Launch" Tag="launch">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE768;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="RDD Installer" Tag="rdd">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE896;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Instances" Tag="instances">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE71D;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Performance" Tag="performance">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE9D9;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Changes" Tag="changes">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE81C;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Settings" Tag="settings">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE713;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+            </NavigationView.MenuItems>
+
+            <NavigationView.PaneFooter>
+
+                <Button x:Name="StatusPill"
+                        AutomationProperties.Name="status"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Left"
+                        Margin="8,0,8,10"
+                        Padding="10,6,14,6"
+                        CornerRadius="16"
+                        BorderThickness="1"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        Background="{ThemeResource ControlFillColorDefaultBrush}"
+                        ToolTipService.ToolTip="what krypt is doing">
+                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <ProgressRing x:Name="StatusRing"
+                                      Width="16"
+                                      Height="16"
+                                      IsActive="False"
+                                      Visibility="Collapsed" />
+                        <Ellipse x:Name="StatusDot"
+                                 Width="8"
+                                 Height="8"
+                                 VerticalAlignment="Center"
+                                 Fill="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <ProgressBar x:Name="StatusBar"
+                                     Width="140"
+                                     Height="4"
+                                     Minimum="0"
+                                     Maximum="100"
+                                     Value="0"
+                                     VerticalAlignment="Center"
+                                     Visibility="Collapsed" />
+                        <TextBlock x:Name="StatusPct"
+                                   FontSize="12"
+                                   VerticalAlignment="Center"
+                                   Visibility="Collapsed"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock x:Name="StatusText"
+                                   FontSize="13"
+                                   VerticalAlignment="Center"
+                                   Text="Idle"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
+
+                    <Button.Flyout>
+                        <Flyout Placement="Top">
+                            <StackPanel Spacing="8" MinWidth="220">
+                                <TextBlock Text="status"
+                                           FontSize="12"
+                                           FontWeight="SemiBold"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <TextBlock x:Name="FlyState" FontSize="14" />
+                                <TextBlock x:Name="FlyClients"
+                                           FontSize="12"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <TextBlock x:Name="FlyMulti"
+                                           FontSize="12"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
+            </NavigationView.PaneFooter>
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <Frame x:Name="ContentFrame" Grid.Row="0">
+                    <Frame.ContentTransitions>
+                        <TransitionCollection>
+                            <NavigationThemeTransition />
+                        </TransitionCollection>
+                    </Frame.ContentTransitions>
+                </Frame>
+
+                <InfoBar x:Name="Status"
+                         Grid.Row="1"
+                         IsOpen="False"
+                         IsClosable="True"
+                         MaxWidth="1000"
+                         HorizontalAlignment="Left"
+                         Margin="36,0,36,16" />
+            </Grid>
+
+        </NavigationView>
+
+    </Grid>
+</Window>
