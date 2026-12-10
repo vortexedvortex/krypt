@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="KryptLauncherApp.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Grid Background="#18181C">
+        <StackPanel Padding="24,20,24,20" Spacing="10">
+
+            <TextBlock Text="Krypt"
+                       FontSize="24"
+                       FontWeight="SemiBold"
+                       Foreground="White" />
+
+            <TextBlock x:Name="StatusText"
+                       Text="Checking for updates..."
+                       FontSize="13"
+                       Foreground="#DCDCDC" />
+
+            <ProgressBar x:Name="Progress"
+                         Minimum="0"
+                         Maximum="100"
+                         Value="0"
+                         Height="6" />
+
+            <TextBlock x:Name="VersionText"
+                       Text=""
+                       FontSize="11"
+                       Foreground="#9A9AA3" />
+
+        </StackPanel>
+    </Grid>
+</Window>
