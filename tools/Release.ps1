@@ -38,7 +38,13 @@ if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
 }
 
 Write-Host "Creating GitHub release v$Version..."
-gh release create "v$Version" $Zip --title "Krypt $Version" --generate-notes
-if ($LASTEXITCODE -ne 0) { throw "gh release create failed. If v$Version already exists, delete it on GitHub first or bump the version." }
+Push-Location $Root
+try {
+    gh release create "v$Version" $Zip --title "Krypt $Version" --generate-notes
+    if ($LASTEXITCODE -ne 0) { throw "gh release create failed. If v$Version already exists, delete it on GitHub first or bump the version." }
+}
+finally {
+    Pop-Location
+}
 
 Write-Host "Done. Krypt will offer v$Version from Settings > Updates."

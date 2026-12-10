@@ -172,12 +172,7 @@
                 </Button>
             </NavigationView.PaneFooter>
             <Grid>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="*" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
-
-                <Frame x:Name="ContentFrame" Grid.Row="0">
+                <Frame x:Name="ContentFrame">
                     <Frame.ContentTransitions>
                         <TransitionCollection>
                             <NavigationThemeTransition />
@@ -186,12 +181,12 @@
                 </Frame>
 
                 <InfoBar x:Name="Status"
-                         Grid.Row="1"
                          IsOpen="False"
                          IsClosable="True"
-                         MaxWidth="1000"
-                         HorizontalAlignment="Left"
-                         Margin="36,0,36,16" />
+                         MaxWidth="420"
+                         HorizontalAlignment="Right"
+                         VerticalAlignment="Bottom"
+                         Margin="0,0,24,16" />
             </Grid>
 
         </NavigationView>
