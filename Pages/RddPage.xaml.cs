@@ -1,0 +1,752 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using Krypt.Core;
+using Krypt.Services;
+using Microsoft.UI;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Data;
+using Microsoft.UI.Xaml.Media;
+using Windows.UI;
+
+namespace Krypt.Pages;
+
+public sealed partial class RddPage : Page, IAnchorHost
+{
+    private bool _loading = true;
+    private bool _busy;
+    private string? _pendingAnchor;
+    private CancellationTokenSource? _installCts;
+    private double _lastBytesPerSecond;
+    private VersionCatalogData? _data;
+
+    public RddPage()
+    {
+        InitializeComponent();
+        Loaded += (_, _) =>
+        {
+            ApplyPending();
+            _ = LoadAsync();
+        };
+        Unloaded += (_, _) => _installCts?.Cancel();
+    }
+
+    private async Task LoadAsync()
+    {
+        RowFolder.Description = VersionsRoot();
+        SpeedSlider.Value = AppState.Current.Settings.RddParallelism;
+        SpeedValue.Text = AppState.Current.Settings.RddParallelism.ToString();
+        CacheToggle.IsOn = AppState.Current.Settings.RddUseCache;
+        VerifyToggle.IsOn = AppState.Current.Settings.RddVerify;
+        _ = UpdateCacheSizeAsync();
+
+        _data = VersionCatalog.Current;
+        if (_data != null)
+        {
+            BindList();
+        }
+
+        if (_data == null || VersionCatalog.IsStale(_data))
+        {
+            await RefreshListAsync();
+        }
+        else
+        {
+            _downloadSizeWave = 12;
+            _ = FillDownloadSizesAsync(0, 12);
+        }
+
+        _loading = false;
+    }
+
+    private string VersionsRoot()
+    {
+        string? custom = AppState.Current.Settings.RddRoot;
+        if (!string.IsNullOrWhiteSpace(custom))
+        {
+            return custom;
+        }
+
+        return Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Roblox", "Versions");
+    }
+
+    private void ApplyInstalled()
+    {
+        if (_data == null)
+        {
+            return;
+        }
+
+        var installed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (RobloxInstall install in AppState.Current.Installs)
+        {
+            installed.Add("version-" + install.Version.Trim());
+        }
+
+        foreach (RbxVersionEntry entry in _data.Versions)
+        {
+            entry.IsInstalled = installed.Contains(entry.Hash);
+        }
+
+        _ = FillSizesAsync();
+    }
+
+    private bool _fillingSizes;
+
+    private async Task FillSizesAsync()
+    {
+        if (_fillingSizes || _data == null)
+        {
+            return;
+        }
+
+        var pending = _data.Versions
+            .Where(e => e.IsInstalled && string.IsNullOrEmpty(e.SizeText))
+            .ToList();
+        if (pending.Count == 0)
+        {
+            return;
+        }
+
+        _fillingSizes = true;
+        try
+        {
+            foreach (RbxVersionEntry entry in pending)
+            {
+                string bare = entry.Hash.Replace("version-", "", StringComparison.OrdinalIgnoreCase);
+                RobloxInstall? install = AppState.Current.Installs.FirstOrDefault(i =>
+                    string.Equals(i.Version, bare, StringComparison.OrdinalIgnoreCase));
+                if (install == null)
+                {
+                    continue;
+                }
+
+                long bytes = await Task.Run(() => RobloxFinder.GetSizeBytes(install.Directory));
+                entry.SizeText = RobloxFinder.FormatMb(bytes);
+            }
+        }
+        finally
+        {
+            _fillingSizes = false;
+        }
+    }
+
+    private void BindList()
+    {
+        ApplyInstalled();
+
+        string filter = FilterBox.Text.Trim();
+        List<RbxVersionEntry> items = _data == null
+            ? new List<RbxVersionEntry>()
+            : _data.Versions.Where(e =>
+                filter.Length == 0 ||
+                e.Title.Contains(filter, StringComparison.OrdinalIgnoreCase) ||
+                e.Hash.Contains(filter, StringComparison.OrdinalIgnoreCase) ||
+                e.DateText.Contains(filter, StringComparison.OrdinalIgnoreCase)).ToList();
+
+        RbxVersionEntry? selected = VersionList.SelectedItem as RbxVersionEntry;
+        VersionList.ItemsSource = items;
+        EmptyText.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        RbxVersionEntry? pick = selected != null && items.Contains(selected)
+            ? selected
+            : items.FirstOrDefault(e => _data != null &&
+                                         string.Equals(e.Hash, _data.SupportedHash, StringComparison.OrdinalIgnoreCase))
+              ?? items.FirstOrDefault();
+
+        if (pick != null)
+        {
+            VersionList.SelectedItem = pick;
+        }
+        else
+        {
+            UpdateSelectionDetails(null);
+        }
+    }
+
+    private void Filter_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_loading)
+        {
+            return;
+        }
+
+        BindList();
+    }
+
+    private async void Refresh_Click(object sender, RoutedEventArgs e)
+    {
+        await RefreshListAsync();
+    }
+
+    private async Task RefreshListAsync()
+    {
+        SetBusy(true, "Checking WEAO…");
+        try
+        {
+            _data = await VersionCatalog.RefreshAsync();
+            BindList();
+            _downloadSizeWave = 0;
+            _ = FillDownloadSizesAsync(0, 12);
+            _downloadSizeWave = 12;
+            AppState.Current.Report(_data.Versions.Count == 0
+                ? "No versions loaded. Check your connection."
+                : $"Loaded {_data.Versions.Count} versions.");
+        }
+        catch (Exception ex)
+        {
+            AppState.Current.Report("Could not refresh versions: " + ex.Message, true);
+            BindList();
+        }
+        finally
+        {
+            SetBusy(false);
+        }
+    }
+
+    private void Version_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        UpdateSelectionDetails(VersionList.SelectedItem as RbxVersionEntry);
+    }
+
+    private void UpdateSelectionDetails(RbxVersionEntry? entry)
+    {
+        if (entry == null)
+        {
+            RowInstall.Title = "Selected build";
+            RowInstall.Description = "Nothing picked yet.";
+            DeleteBtn.Visibility = Visibility.Collapsed;
+            InstallBtn.IsEnabled = false;
+            InstallBtn.Content = "Install";
+            return;
+        }
+
+        RowInstall.Title = entry.Title;
+
+        string support = entry.IsSupportedByReal
+            ? "Supported by Real."
+            : "Unsupported by Real.";
+        string sizePart = entry.IsInstalled && !string.IsNullOrEmpty(entry.SizeText)
+            ? entry.SizeText
+            : entry.DownloadSizeText;
+        RowInstall.Description = $"{entry.Hash}, {support}" +
+            (string.IsNullOrEmpty(entry.ChannelText) ? "" : $", {entry.ChannelText}") +
+            (string.IsNullOrEmpty(sizePart) ? "" : $", {sizePart}");
+
+        if (!entry.IsInstalled && string.IsNullOrEmpty(entry.DownloadSizeText))
+        {
+            _ = FillOneDownloadSizeAsync(entry);
+        }
+
+        DeleteBtn.Visibility = entry.IsInstalled ? Visibility.Visible : Visibility.Collapsed;
+        InstallBtn.IsEnabled = !_busy;
+        InstallBtn.Content = entry.IsInstalled ? "Select in Launch" : "Install";
+    }
+
+    private async void Install_Click(object sender, RoutedEventArgs e)
+    {
+        if (VersionList.SelectedItem is not RbxVersionEntry entry)
+        {
+            return;
+        }
+
+        if (entry.IsInstalled)
+        {
+            SelectInLaunch(entry);
+            return;
+        }
+
+        await RunInstallAsync(entry);
+    }
+
+    private void SelectInLaunch(RbxVersionEntry entry)
+    {
+        AppState state = AppState.Current;
+        state.Rescan();
+        string bare = entry.Hash.Replace("version-", "", StringComparison.OrdinalIgnoreCase);
+        int index = state.Installs.FindIndex(i =>
+            string.Equals(i.Version, bare, StringComparison.OrdinalIgnoreCase));
+
+        if (index < 0)
+        {
+            state.Report("That build is not in the scanned installations.", true);
+            return;
+        }
+
+        state.Selected = index;
+        state.Save();
+        state.Report($"Selected {entry.Title} in Launch.");
+    }
+
+    private async Task RunInstallAsync(RbxVersionEntry entry)
+    {
+        _installCts?.Cancel();
+        _installCts = new CancellationTokenSource();
+
+        AppState.Current.SetDownload(new RddProgress
+        {
+            Phase = "download",
+            Package = entry.Title,
+            Message = "Downloading " + entry.Title,
+            PackagesTotal = 1,
+        });
+        SetBusy(true);
+        InstallBtn.Content = "Installing…";
+        CancelBtn.Visibility = Visibility.Visible;
+        ProgressCancelBtn.Visibility = Visibility.Visible;
+        RowProgress.Visibility = Visibility.Visible;
+        InstallBar.Value = 0;
+        ProgressText.Text = $"Installing {entry.Title}…";
+        ProgressSub.Text = "";
+        _lastBytesPerSecond = 0;
+        SpeedText.Text = "Measuring speed over the first 10 seconds…";
+
+        var progress = new Progress<RddProgress>(p =>
+        {
+            AppState.Current.SetDownload(p);
+            if (p.BytesTotal > 0)
+            {
+                InstallBar.Value = Math.Clamp(p.BytesDone * 100.0 / p.BytesTotal, 0, 100);
+            }
+
+            ProgressText.Text = p.Message;
+            if (p.BytesPerSecond > 0)
+            {
+                _lastBytesPerSecond = p.BytesPerSecond;
+                SpeedText.Text = "Measured speed: " + FormatSpeed(p.BytesPerSecond);
+            }
+
+            ProgressSub.Text =
+                $"{FormatMb(p.BytesDone)} / {FormatMb(p.BytesTotal)} MB" +
+                (p.BytesPerSecond > 0 ? $", {FormatMb(p.BytesPerSecond)} MB/s" : "") +
+                (p.PackagesTotal > 0 ? $", package {p.PackagesDone}/{p.PackagesTotal}" : "");
+        });
+
+        try
+        {
+            Krypt.Services.Settings options = AppState.Current.Settings;
+            var installer = new RddInstaller(options.RddParallelism, options.RddUseCache, options.RddVerify);
+            RddResult result = await installer.InstallAsync(
+                entry.Hash, VersionsRoot(), progress, _installCts.Token);
+
+            AppState state = AppState.Current;
+            state.Rescan();
+
+            string bare = result.Hash.Replace("version-", "", StringComparison.OrdinalIgnoreCase);
+            int index = state.Installs.FindIndex(i =>
+                string.Equals(i.Version, bare, StringComparison.OrdinalIgnoreCase));
+            if (index >= 0)
+            {
+                state.Selected = index;
+                state.Save();
+            }
+
+            entry.IsInstalled = true;
+            BindList();
+            VersionList.SelectedItem = entry;
+            UpdateSelectionDetails(entry);
+
+            InstallBar.Value = 100;
+            ProgressText.Text =
+                $"Installed {entry.Title} in {result.Elapsed.TotalSeconds:0.#}s " +
+                $"({FormatMb(result.BytesDownloaded)} MB downloaded, {result.Packages} packages" +
+                (result.CacheHits > 0 ? $", {result.CacheHits} from cache" : "") +
+                "). Selected in Launch.";
+            ProgressSub.Text = result.ExePath;
+            if (_lastBytesPerSecond > 0)
+            {
+                SpeedText.Text = "Last measured speed: " + FormatSpeed(_lastBytesPerSecond);
+            }
+
+            state.Report($"Installed {entry.Title}.");
+            _ = UpdateCacheSizeAsync();
+        }
+        catch (OperationCanceledException)
+        {
+            ProgressText.Text = "Install cancelled. Packages already downloaded stay in the cache.";
+            ProgressSub.Text = "";
+            AppState.Current.Report("RDD install cancelled.");
+        }
+        catch (Exception ex)
+        {
+            ProgressText.Text = "Install failed: " + ex.Message;
+            ProgressSub.Text = "";
+            AppState.Current.Report("RDD install failed: " + ex.Message, true);
+        }
+        finally
+        {
+            AppState.Current.SetDownload(null);
+            CancelBtn.Visibility = Visibility.Collapsed;
+            ProgressCancelBtn.Visibility = Visibility.Collapsed;
+            SetBusy(false);
+            UpdateSelectionDetails(VersionList.SelectedItem as RbxVersionEntry);
+        }
+    }
+
+    private void Cancel_Click(object sender, RoutedEventArgs e)
+    {
+        _installCts?.Cancel();
+    }
+
+    private async void BrowseFolder_Click(object sender, RoutedEventArgs e)
+    {
+        var picker = new Windows.Storage.Pickers.FolderPicker();
+        picker.FileTypeFilter.Add("*");
+
+        if (App.Host != null)
+        {
+            WinRT.Interop.InitializeWithWindow.Initialize(
+                picker, WinRT.Interop.WindowNative.GetWindowHandle(App.Host));
+        }
+
+        Windows.Storage.StorageFolder? folder = await picker.PickSingleFolderAsync();
+        if (folder == null)
+        {
+            return;
+        }
+
+        AppState.Current.Settings.RddRoot = folder.Path;
+        AppState.Current.Save();
+        RowFolder.Description = folder.Path;
+        AppState.Current.Report("RDD installs go to " + folder.Path + " now.");
+    }
+
+    private void ManualUse_Click(object sender, RoutedEventArgs e)
+    {
+        string raw = ManualHashBox.Text.Trim();
+        if (!Regex.IsMatch(raw, @"^(version-)?[0-9a-fA-F]{8,64}$"))
+        {
+            AppState.Current.Report("That does not look like a version hash.", true);
+            return;
+        }
+
+        string hash = RddInstaller.NormalizeHash(raw);
+        _data ??= new VersionCatalogData { CheckedAt = DateTimeOffset.UtcNow };
+
+        RbxVersionEntry? entry = _data.Versions.FirstOrDefault(v =>
+            string.Equals(v.Hash, hash, StringComparison.OrdinalIgnoreCase));
+        if (entry == null)
+        {
+            entry = new RbxVersionEntry { Hash = hash };
+            _data.Versions.Insert(0, entry);
+        }
+
+        FilterBox.Text = "";
+        BindList();
+        VersionList.SelectedItem = entry;
+        VersionList.ScrollIntoView(entry);
+        UpdateSelectionDetails(entry);
+        ManualHashBox.Text = "";
+    }
+
+    private bool _fillingDownloadSizes;
+
+    private int _downloadSizeWave;
+
+    private void Version_ContainerChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
+    {
+        if (_data == null || args.Item is not RbxVersionEntry realized)
+        {
+            return;
+        }
+
+        int index = _data.Versions.IndexOf(realized);
+        if (index < _downloadSizeWave - 3 || _downloadSizeWave >= _data.Versions.Count)
+        {
+            return;
+        }
+
+        int from = _downloadSizeWave;
+        _downloadSizeWave += 24;
+        _ = FillDownloadSizesAsync(from, 24);
+    }
+
+    private async Task FillDownloadSizesAsync(int fromIndex, int count)
+    {
+        if (_fillingDownloadSizes || _data == null)
+        {
+            return;
+        }
+
+        _fillingDownloadSizes = true;
+        try
+        {
+            var pending = _data.Versions
+                .Skip(fromIndex)
+                .Where(e => !e.IsInstalled && string.IsNullOrEmpty(e.DownloadSizeText))
+                .Take(count)
+                .ToList();
+
+            using var gate = new SemaphoreSlim(6);
+            var tasks = pending.Select(async entry =>
+            {
+                await gate.WaitAsync();
+                try
+                {
+                    long bytes = await new RddInstaller().GetDownloadSizeAsync(entry.Hash, CancellationToken.None);
+                    if (bytes > 0)
+                    {
+                        entry.DownloadSizeText = FormatMb(bytes) + " MB";
+                    }
+                }
+                catch
+                {
+                }
+                finally
+                {
+                    gate.Release();
+                }
+            });
+            await Task.WhenAll(tasks);
+            VersionCatalog.SaveCurrent();
+        }
+        finally
+        {
+            _fillingDownloadSizes = false;
+        }
+    }
+
+    private async Task FillOneDownloadSizeAsync(RbxVersionEntry entry)
+    {
+        if (entry.IsInstalled || !string.IsNullOrEmpty(entry.DownloadSizeText))
+        {
+            return;
+        }
+
+        try
+        {
+            long bytes = await new RddInstaller().GetDownloadSizeAsync(entry.Hash, CancellationToken.None);
+            if (bytes > 0)
+            {
+                entry.DownloadSizeText = FormatMb(bytes) + " MB";
+                DispatcherQueue.TryEnqueue(() =>
+                {
+                    if (VersionList.SelectedItem == entry)
+                    {
+                        UpdateSelectionDetails(entry);
+                    }
+                });
+            }
+        }
+        catch
+        {
+        }
+    }
+
+    private void SetBusy(bool busy, string? note = null)
+    {
+        _busy = busy;
+        RefreshBtn.IsEnabled = !busy;
+        ClearCacheBtn.IsEnabled = !busy;
+        RefreshBtn.Content = busy ? (note ?? "Working…") : "Refresh";
+        if (!busy)
+        {
+            InstallBtn.IsEnabled = VersionList.SelectedItem is RbxVersionEntry;
+        }
+    }
+
+    private static string FormatSpeed(double bytesPerSecond) =>
+        bytesPerSecond >= 1024 * 1024
+            ? $"{bytesPerSecond / 1048576.0:0.#} MB/s"
+            : $"{bytesPerSecond / 1024.0:0} KB/s";
+
+    private static string FormatMb(double bytes) =>
+        (bytes / (1024.0 * 1024.0)).ToString("0.#", CultureInfo.InvariantCulture);
+
+    private void Speed_Changed(object sender, Microsoft.UI.Xaml.Controls.Primitives.RangeBaseValueChangedEventArgs args)
+    {
+        if (_loading)
+        {
+            return;
+        }
+
+        int value = (int)Math.Clamp(Math.Round(args.NewValue), 1, 32);
+        SpeedValue.Text = value.ToString();
+        AppState.Current.Settings.RddParallelism = value;
+        AppState.Current.Settings.Save();
+    }
+
+    private async Task UpdateCacheSizeAsync()
+    {
+        string cacheDir = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "KryptLauncher", "rdd-cache");
+        long bytes = await Task.Run(() => RobloxFinder.GetSizeBytes(cacheDir));
+        RowClearCache.Description = bytes > 0
+            ? $"{RobloxFinder.FormatMb(bytes)} cached from previous downloads."
+            : "No cached downloads yet.";
+    }
+
+    private async void ClearCache_Click(object sender, RoutedEventArgs e)
+    {
+        if (_busy)
+        {
+            AppState.Current.Report("Wait for the download to finish first, then clear the cache.", true);
+            return;
+        }
+        string cacheDir = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "KryptLauncher", "rdd-cache");
+        long bytes = await Task.Run(() => RobloxFinder.GetSizeBytes(cacheDir));
+        if (bytes <= 0)
+        {
+            AppState.Current.Report("Download cache is already empty.");
+            await UpdateCacheSizeAsync();
+            return;
+        }
+
+        var dialog = new ContentDialog
+        {
+            Title = "Clear download cache?",
+            Content = $"This deletes {RobloxFinder.FormatMb(bytes)} of cached packages. Installed versions stay installed.",
+            PrimaryButtonText = "Clear",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Close,
+            XamlRoot = XamlRoot,
+        };
+
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+        {
+            return;
+        }
+
+        RowClearCache.Description = "Clearing…";
+        try
+        {
+            await Task.Run(() =>
+            {
+                if (Directory.Exists(cacheDir))
+                {
+                    Directory.Delete(cacheDir, recursive: true);
+                }
+            });
+        }
+        catch (Exception ex)
+        {
+            RowClearCache.Description = "Could not clear everything. Some files may be in use.";
+            AppState.Current.Report("Could not clear the cache: " + ex.Message, true);
+            return;
+        }
+        RowClearCache.Description = "Cache cleared.";
+        AppState.Current.Report($"Cleared {RobloxFinder.FormatMb(bytes)} of cache.");
+    }
+
+    private void Cache_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_loading)
+        {
+            return;
+        }
+
+        AppState.Current.Settings.RddUseCache = CacheToggle.IsOn;
+        AppState.Current.Settings.Save();
+    }
+
+    private void Verify_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_loading)
+        {
+            return;
+        }
+
+        AppState.Current.Settings.RddVerify = VerifyToggle.IsOn;
+        AppState.Current.Settings.Save();
+    }
+
+    private async void Delete_Click(object sender, RoutedEventArgs e)
+    {
+        if (VersionList.SelectedItem is not RbxVersionEntry entry || !entry.IsInstalled)
+        {
+            return;
+        }
+
+        AppState state = AppState.Current;
+        string bare = entry.Hash.Replace("version-", "", StringComparison.OrdinalIgnoreCase);
+        RobloxInstall? install = state.Installs.FirstOrDefault(i =>
+            string.Equals(i.Version, bare, StringComparison.OrdinalIgnoreCase));
+        if (install == null)
+        {
+            entry.IsInstalled = false;
+            BindList();
+            return;
+        }
+
+        long bytes = await Task.Run(() => RobloxFinder.GetSizeBytes(install.Directory));
+        bool confirmed = await ConfirmDelete.AskAsync(
+            entry.Title, RobloxFinder.FormatMb(bytes), state.Installs.Count == 1);
+        if (!confirmed)
+        {
+            return;
+        }
+
+        string? error = state.DeleteInstall(install);
+        if (error != null)
+        {
+            state.Report(error, true);
+            return;
+        }
+
+        entry.IsInstalled = false;
+        entry.SizeText = "";
+        state.Report($"Deleted {entry.Title}.");
+        BindList();
+        UpdateSelectionDetails(entry);
+    }
+
+    public void Reveal(string anchor)
+    {
+        _pendingAnchor = anchor;
+        if (!IsLoaded)
+        {
+            return;
+        }
+
+        ApplyPending();
+    }
+
+    private void ApplyPending()
+    {
+        if (_pendingAnchor == null)
+        {
+            return;
+        }
+
+        if (FindName(_pendingAnchor) is FrameworkElement element)
+        {
+            element.StartBringIntoView(new BringIntoViewOptions
+            {
+                AnimationDesired = true,
+                VerticalAlignmentRatio = 0.25,
+            });
+        }
+
+        _pendingAnchor = null;
+    }
+}
+
+public sealed class DotBrushConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, string language)
+    {
+        return value?.ToString() switch
+        {
+            "ok" => new SolidColorBrush(Color.FromArgb(255, 38, 176, 92)),
+            "prev" => new SolidColorBrush(Color.FromArgb(255, 232, 163, 61)),
+            _ => new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)),
+        };
+    }
+
+    public object ConvertBack(object value, Type targetType, object parameter, string language) =>
+        throw new NotSupportedException();
+}
+
+public sealed class BoolVisibilityConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, string language) =>
+        value is true ? Visibility.Visible : Visibility.Collapsed;
+
+    public object ConvertBack(object value, Type targetType, object parameter, string language) =>
+        throw new NotSupportedException();
+}
