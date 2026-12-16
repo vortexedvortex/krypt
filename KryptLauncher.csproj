@@ -38,13 +38,13 @@
 
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
 
-    <Version>1.1.0</Version>
+    <Version>1.1.1</Version>
 
-    <InformationalVersion>1.1.0</InformationalVersion>
+    <InformationalVersion>1.1.1b</InformationalVersion>
 
-    <FileVersion>1.1.0.0</FileVersion>
+    <FileVersion>1.1.1.0</FileVersion>
 
-    <AssemblyVersion>1.1.0.0</AssemblyVersion>
+    <AssemblyVersion>1.1.1.0</AssemblyVersion>
 
     <Product>Krypt</Product>
 

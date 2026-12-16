@@ -271,25 +271,10 @@
 
             <Border Style="{StaticResource CardGroup}">
                 <StackPanel>
-                    <controls:SettingsRow x:Name="RowProxy"
-                                          Icon="&#xE774;"
-                                          Title="Use local proxy"
-                                          Description="Retries dropped connections for downloads and clients you launch from Krypt. Off by default.">
-                        <controls:SettingsRow.Body>
-                            <ToggleSwitch x:Name="ProxyToggle"
-                                          VerticalAlignment="Center"
-                                          OnContent=""
-                                          OffContent=""
-                                          Toggled="Proxy_Toggled" />
-                        </controls:SettingsRow.Body>
-                    </controls:SettingsRow>
-
-                    <Rectangle Style="{StaticResource RowDivider}" />
-
                     <controls:SettingsRow x:Name="RowRegionFix"
                                           Icon="&#xE774;"
-                                          Title="Blocked in your country?"
-                                          Description="Adds clean Roblox addresses to your hosts file, so downloads and game servers connect direct with low ping. No VPN.">
+                                          Title="Download ROBLOX™ in restricted countries"
+                                          Description="Adds clean Roblox addresses to your hosts file, so Roblox downloads connect direct in restricted countries. No VPN.">
                         <controls:SettingsRow.Body>
                             <Button x:Name="RegionFixBtn"
                                     Content="Fix my connection"

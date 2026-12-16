@@ -18,12 +18,12 @@
             <controls:HeroHeader Title="Changes"
                                  Subtitle="Release notes." />
 
-            <TextBlock Style="{StaticResource SectionHeader}" Text="1.1.0" />
+            <TextBlock Style="{StaticResource SectionHeader}" Text="1.1.1b" />
 
             <Border Style="{StaticResource CardGroup}">
-                <StackPanel Padding="16,14,16,16" Spacing="6">
+                <StackPanel Padding="16,14,16,16" Spacing="5">
                     <Grid Margin="0,0,0,6">
-                        <TextBlock TextWrapping="Wrap" Text="Multi instance, Studio builds, final polish"
+                        <TextBlock TextWrapping="Wrap" Text="Restricted countries"
                                    FontSize="13"
                                    FontWeight="SemiBold"
                                    Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
@@ -33,19 +33,129 @@
                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     </Grid>
 
-                    <TextBlock TextWrapping="Wrap" Text="Multi instance is fixed. Krypt now holds Roblox's single-instance lock itself while it is open, so every client you launch opens alongside the others. No admin needed." />
-                    <TextBlock TextWrapping="Wrap" Text="RDD Installer has a Player and Studio picker now. Switch to Roblox Studio to browse and install Studio builds with the same fast downloads." />
-                    <TextBlock TextWrapping="Wrap" Text="The hero corners are squared off clean now, matching the video edge exactly with nothing poking out. The font experiment is gone and everything is back on the default font with the bigger text sizes kept." />
-                    <TextBlock TextWrapping="Wrap" Text="Small fix: the latest Real version widget now shows the date and install state with a single comma." />
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="•" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="Settings: new switch, Bypass ROBLOX™ network restrictions in restricted countries." />
+                    </Grid>
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="•" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="First run installs the tunnel (WireSock Secure Connect, free) behind one Windows permission prompt." />
+                    </Grid>
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="•" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="Opens a WireGuard config site and waits. Paste the config back and Krypt connects it." />
+                    </Grid>
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="•" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="Only Roblox goes through the tunnel. Other apps stay on the normal connection." />
+                    </Grid>
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="•" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="Experimental: some free servers fail to carry game traffic (error 279). Pick another server and paste a new config." />
+                    </Grid>
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="•" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="RDD: Blocked in your country? renamed to Download ROBLOX™ in restricted countries." />
+                    </Grid>
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="•" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="RDD: removed the Use local proxy switch. Connection help is one row now." />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <TextBlock Style="{StaticResource SectionHeader}" Text="1.1.1" Margin="0,28,0,8" />
+
+            <Border Style="{StaticResource CardGroup}">
+                <StackPanel Padding="16,14,16,16" Spacing="5">
+                    <Grid Margin="0,0,0,6">
+                        <TextBlock TextWrapping="Wrap" Text="Multi instance and Studio builds"
+                                   FontSize="13"
+                                   FontWeight="SemiBold"
+                                   Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                        <TextBlock TextWrapping="Wrap" Text="Dec 16"
+                                   HorizontalAlignment="Right"
+                                   FontSize="12"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </Grid>
+
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="•" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="Multi instance fixed: Krypt holds Roblox's single-instance lock while it runs, so clients no longer replace each other. No admin rights needed." />
+                    </Grid>
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="•" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="RDD: added the Roblox Player and Roblox Studio picker. Studio builds use the same list and installer." />
+                    </Grid>
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="•" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="Hero: corners squared off so they line up with the video edge." />
+                    </Grid>
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="•" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="Removed the font experiment. Back on the default font, larger text sizes kept." />
+                    </Grid>
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="•" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="Latest Real version card: fixed the double comma between the date and the install state." />
+                    </Grid>
                 </StackPanel>
             </Border>
 
             <TextBlock Style="{StaticResource SectionHeader}" Text="1.1.0c" Margin="0,28,0,8" />
 
             <Border Style="{StaticResource CardGroup}">
-                <StackPanel Padding="16,14,16,16" Spacing="6">
+                <StackPanel Padding="16,14,16,16" Spacing="5">
                     <Grid Margin="0,0,0,6">
-                        <TextBlock TextWrapping="Wrap" Text="Home page polish"
+                        <TextBlock TextWrapping="Wrap" Text="Home page tabs"
                                    FontSize="13"
                                    FontWeight="SemiBold"
                                    Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
@@ -55,17 +165,47 @@
                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     </Grid>
 
-                    <TextBlock TextWrapping="Wrap" Text="The latest Real version, performance, and background cards now live inside the hero as translucent acrylic tabs, with a full performance section underneath." />
-                    <TextBlock TextWrapping="Wrap" Text="Text across the app is bigger and easier to read, the gray bar at the bottom of the hero is gone, and the corners are clean all the way around." />
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="•" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="Latest Real version, performance and background cards moved into the hero as acrylic tabs." />
+                    </Grid>
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="•" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="Added a full performance section below the hero." />
+                    </Grid>
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="•" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="Bigger text across the app." />
+                    </Grid>
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="•" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="Removed the gray bar under the hero. Corners cleaned up all the way around." />
+                    </Grid>
                 </StackPanel>
             </Border>
 
             <TextBlock Style="{StaticResource SectionHeader}" Text="1.1.0b" Margin="0,28,0,8" />
 
             <Border Style="{StaticResource CardGroup}">
-                <StackPanel Padding="16,14,16,16" Spacing="6">
+                <StackPanel Padding="16,14,16,16" Spacing="5">
                     <Grid Margin="0,0,0,6">
-                        <TextBlock TextWrapping="Wrap" Text="Home page and smoother downloads"
+                        <TextBlock TextWrapping="Wrap" Text="New home page"
                                    FontSize="13"
                                    FontWeight="SemiBold"
                                    Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
@@ -75,18 +215,55 @@
                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     </Grid>
 
-                    <TextBlock TextWrapping="Wrap" Text="Home got a full redesign: a big hero with an included video background, a widget for the latest Real supported version, live performance stats, and a background picker that accepts your own images and videos." />
-                    <TextBlock TextWrapping="Wrap" Text="The local proxy is off by default now and lives on the RDD page for people who want it. Memory Guard also stays off unless you turn it on." />
-                    <TextBlock TextWrapping="Wrap" Text="Downloads are smoother: the manifest loads in a blink, unpacking runs in the background with its own progress, and the RDD list shows only the latest 50 versions." />
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="•" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="New home page: hero with a video background, the latest Real supported version, and live performance stats." />
+                    </Grid>
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="•" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="Background picker takes your own images and videos." />
+                    </Grid>
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="•" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="Manifest loads without the wait; unpacking runs in the background with its own progress." />
+                    </Grid>
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="•" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="RDD list limited to the 50 newest versions." />
+                    </Grid>
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="•" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="Memory Guard stays off until you turn it on." />
+                    </Grid>
                 </StackPanel>
             </Border>
 
             <TextBlock Style="{StaticResource SectionHeader}" Text="1.0.9b" Margin="0,28,0,8" />
 
             <Border Style="{StaticResource CardGroup}">
-                <StackPanel Padding="16,14,16,16" Spacing="6">
+                <StackPanel Padding="16,14,16,16" Spacing="5">
                     <Grid Margin="0,0,0,6">
-                        <TextBlock TextWrapping="Wrap" Text="Bigger launches, safer memory"
+                        <TextBlock TextWrapping="Wrap" Text="More clients, safer memory"
                                    FontSize="13"
                                    FontWeight="SemiBold"
                                    Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
@@ -96,9 +273,38 @@
                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     </Grid>
 
-                    <TextBlock TextWrapping="Wrap" Text="Launch now goes up to 32 clients, started one by one with readiness checks between each start." />
-                    <TextBlock TextWrapping="Wrap" Text="Memory Guard is back as a memory-only limiter. It trims idle pages and sets a working-set ceiling instead of the old committed-memory cap that crashed clients." />
-                    <TextBlock TextWrapping="Wrap" Text="Performance now only counts GPU used by your clients, so it reads 0% when none are running." />
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="•" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="Launch limit raised to 32 clients, started one at a time with a readiness check between each." />
+                    </Grid>
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="•" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="Memory Guard trims idle pages and sets a working-set ceiling." />
+                    </Grid>
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="•" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="Removed the committed-memory cap that crashed clients." />
+                    </Grid>
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="•" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="Performance counts GPU used by your clients and reads 0% when none are running." />
+                    </Grid>
                 </StackPanel>
             </Border>
 

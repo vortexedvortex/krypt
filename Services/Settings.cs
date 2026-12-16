@@ -13,6 +13,10 @@ public sealed class Settings
 
     public bool ProxyEnabled { get; set; }
 
+    public bool BypassEnabled { get; set; }
+
+    public string BypassConfig { get; set; } = "";
+
     public string HomeBackgroundKind { get; set; } = "";
 
     public string HomeBackgroundFile { get; set; } = "";

@@ -45,7 +45,6 @@ public sealed partial class RddPage : Page, IAnchorHost
         SpeedValue.Text = AppState.Current.Settings.RddParallelism.ToString();
         CacheToggle.IsOn = AppState.Current.Settings.RddUseCache;
         VerifyToggle.IsOn = AppState.Current.Settings.RddVerify;
-        ProxyToggle.IsOn = AppState.Current.Settings.ProxyEnabled;
         RefreshRegionFixUi();
         _ = UpdateCacheSizeAsync();
 
@@ -770,24 +769,13 @@ public sealed partial class RddPage : Page, IAnchorHost
             (studio ?? _studio) ? RddBinaryType.Studio : RddBinaryType.Player);
     }
 
-    private void Proxy_Toggled(object sender, RoutedEventArgs e)
-    {
-        if (_loading)
-        {
-            return;
-        }
-
-        AppState.Current.Settings.ProxyEnabled = ProxyToggle.IsOn;
-        AppState.Current.Settings.Save();
-    }
-
     private void RefreshRegionFixUi()
     {
         bool active = RegionFix.IsActive();
         RegionFixBtn.Content = active ? "Remove fix" : "Fix my connection";
         RowRegionFix.Description = active
-            ? "On. Hosts entries point the clean way."
-            : "Adds clean Roblox addresses to your hosts file, so downloads and game servers connect direct with low ping. No VPN.";
+            ? "On. Hosts entries point downloads the clean way."
+            : "Adds clean Roblox addresses to your hosts file, so Roblox downloads connect direct in restricted countries. No VPN.";
     }
 
     private async void RegionFix_Click(object sender, RoutedEventArgs e)

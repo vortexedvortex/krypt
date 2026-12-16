@@ -83,6 +83,11 @@ public sealed class AppState
             Afk.Start();
         }
 
+        if (Settings.BypassEnabled && !string.IsNullOrWhiteSpace(Settings.BypassConfig))
+        {
+            _ = RestoreBypassAsync();
+        }
+
         Installs = RobloxFinder.Find();
         Selected = PickStartupInstall();
 
@@ -237,6 +242,22 @@ public sealed class AppState
 
     [DllImport("psapi.dll", SetLastError = true)]
     private static extern bool EmptyWorkingSet(IntPtr process);
+
+    private async Task RestoreBypassAsync()
+    {
+        try
+        {
+            (bool ok, string message) = await RobloxBypassService.ApplyAsync(Settings.BypassConfig);
+            if (!ok)
+            {
+                Report("Bypass did not reconnect: " + message, true);
+            }
+        }
+        catch (Exception ex)
+        {
+            Report("Bypass did not reconnect: " + ex.Message, true);
+        }
+    }
 
     public void Rescan()
     {
