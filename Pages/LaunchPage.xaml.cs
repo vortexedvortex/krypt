@@ -349,7 +349,17 @@ public sealed partial class LaunchPage : Page, IAnchorHost
                         psi.EnvironmentVariables["NO_PROXY"] = "127.0.0.1,localhost";
                     }
 
+                    if (state.Guard.Enabled)
+                    {
+                        SingletonGuard.PrepareLaunch(install.ExePath);
+                    }
+
                     candidate = Process.Start(psi);
+
+                    if (candidate != null && state.Guard.Enabled)
+                    {
+                        SingletonGuard.WatchLaunch(install.ExePath, candidate);
+                    }
                 }
                 catch (Exception ex)
                 {

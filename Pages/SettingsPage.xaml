@@ -94,7 +94,7 @@
                 <controls:SettingsRow x:Name="RowBypass"
                                       Icon="&#xE774;"
                                       Title="Bypass ROBLOX™ network restrictions in restricted countries"
-                                      Description="Experimental. Needs a WireGuard config. Krypt opens a free config site, then you paste the config here.">
+                                      Description="Routes only Roblox through a free tunnel so Roblox can launch and join games. Krypt sets it up automatically.">
                     <controls:SettingsRow.Body>
                         <ToggleSwitch VerticalAlignment="Center" x:Name="BypassToggle"
                                       OnContent=""

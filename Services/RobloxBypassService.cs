@@ -1,16 +1,21 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Numerics;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace Krypt.Services;
 
 /// <summary>
-/// Experimental bypass for restricted countries. Takes the WireGuard config the
-/// user pastes in Settings, forces it into a Roblox-only WireSock profile
-/// (split tunnel by app, so the rest of the PC stays on the normal connection),
-/// and connects it through the WireSock CLI. Windows has no built-in per-app
-/// VPN, so WireSock is the engine; when it is missing Krypt downloads the free
-/// installer from wiresock.net and sets it up itself.
+/// Bypass for restricted countries. Creates a free Cloudflare WARP WireGuard
+/// tunnel (or takes a config the user pastes in Settings), forces it into a
+/// Roblox-only WireSock profile (split tunnel by app, so the rest of the PC
+/// stays on the normal connection), and connects it through the WireSock CLI.
+/// Windows has no built-in per-app VPN, so WireSock is the engine; when it is
+/// missing Krypt downloads the free installer from wiresock.net and sets it up
+/// itself.
 /// </summary>
 public static class RobloxBypassService
 {
@@ -20,6 +25,10 @@ public static class RobloxBypassService
 
     private const string DownloadApi = "https://wiresock.net/_api/download-release.php";
     private const string FallbackVersion = "3.8.2.1";
+    private const string WarpApi = "https://api.cloudflareclient.com/v0a5641/reg";
+
+    private static readonly HttpClient WarpHttp = new() { Timeout = TimeSpan.FromSeconds(25) };
+    private static readonly BigInteger CurveP = BigInteger.Pow(2, 255) - 19;
 
     private static string Folder => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -221,6 +230,144 @@ public static class RobloxBypassService
     /// AllowedIPs when the config left them out, and the Roblox-only
     /// AllowedApps split-tunnel rule appended to the peer.
     /// </summary>
+    /// <summary>
+    /// Registers a free Cloudflare WARP device and returns a WireGuard config for it.
+    /// WARP is a full WireGuard endpoint without the UDP port filtering that free
+    /// VPNBook servers have, so Roblox game traffic (high UDP ports) gets through.
+    /// </summary>
+    public static async Task<string> CreateWarpConfigAsync(CancellationToken ct = default)
+    {
+        (string privateKey, string publicKey) = NewWireGuardKey();
+
+        var request = new HttpRequestMessage(HttpMethod.Post, WarpApi);
+        request.Headers.TryAddWithoutValidation("User-Agent", "1.1.1.1/6.38.9-5641 (Android 16.0.0)");
+        request.Headers.TryAddWithoutValidation("CF-Client-Version", "a-6.38.9-5641");
+
+        string body = JsonSerializer.Serialize(new Dictionary<string, string>
+        {
+            ["key"] = publicKey,
+            ["locale"] = "en_US",
+            ["model"] = "PC",
+            ["tos"] = DateTime.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'"),
+            ["serial_number"] = "",
+            ["os_version"] = "16.0.0",
+            ["key_type"] = "curve25519",
+            ["tunnel_type"] = "wireguard",
+            ["fcm_token"] = "",
+            ["install_id"] = "",
+        });
+        request.Content = new StringContent(body, Encoding.UTF8, "application/json");
+
+        using HttpResponseMessage response = await WarpHttp.SendAsync(request, ct);
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new InvalidOperationException($"The tunnel service answered {(int)response.StatusCode}. Try again in a minute.");
+        }
+
+        using JsonDocument doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+        JsonElement config = doc.RootElement.GetProperty("config");
+        JsonElement addresses = config.GetProperty("interface").GetProperty("addresses");
+        JsonElement peer = config.GetProperty("peers")[0];
+
+        string? v4 = addresses.TryGetProperty("v4", out JsonElement v4El) ? v4El.GetString() : null;
+        string? v6 = addresses.TryGetProperty("v6", out JsonElement v6El) ? v6El.GetString() : null;
+        string peerKey = peer.GetProperty("public_key").GetString() ?? "";
+        string endpoint = "engage.cloudflareclient.com:2408";
+        if (peer.TryGetProperty("endpoint", out JsonElement endpointEl) &&
+            endpointEl.TryGetProperty("host", out JsonElement hostEl) &&
+            !string.IsNullOrWhiteSpace(hostEl.GetString()))
+        {
+            endpoint = hostEl.GetString()!;
+        }
+
+        string address = string.Join(", ", new[] { v4, v6 }
+            .Where(a => !string.IsNullOrWhiteSpace(a))
+            .Select(a => a!.Contains(':') ? a + "/128" : a + "/32"));
+        if (string.IsNullOrWhiteSpace(address) || string.IsNullOrWhiteSpace(peerKey))
+        {
+            throw new InvalidOperationException("The tunnel service sent an incomplete config.");
+        }
+
+        return "[Interface]\n" +
+               $"PrivateKey = {privateKey}\n" +
+               $"Address = {address}\n" +
+               "DNS = 1.1.1.1, 1.0.0.1\n" +
+               "MTU = 1280\n" +
+               "\n" +
+               "[Peer]\n" +
+               $"PublicKey = {peerKey}\n" +
+               "AllowedIPs = 0.0.0.0/0, ::/0\n" +
+               $"Endpoint = {endpoint}\n";
+    }
+
+    private static (string PrivateKey, string PublicKey) NewWireGuardKey()
+    {
+        byte[] priv = RandomNumberGenerator.GetBytes(32);
+        priv[0] &= 248;
+        priv[31] = (byte)((priv[31] & 127) | 64);
+
+        byte[] pub = Curve25519(priv);
+        return (Convert.ToBase64String(priv), Convert.ToBase64String(pub));
+    }
+
+    private static byte[] Curve25519(byte[] scalar)
+    {
+        BigInteger x1 = 9;
+        BigInteger x2 = 1;
+        BigInteger z2 = 0;
+        BigInteger x3 = 9;
+        BigInteger z3 = 1;
+        int swap = 0;
+
+        for (int t = 254; t >= 0; t--)
+        {
+            int bit = (scalar[t >> 3] >> (t & 7)) & 1;
+            swap ^= bit;
+            if (swap != 0)
+            {
+                (x2, x3) = (x3, x2);
+                (z2, z3) = (z3, z2);
+            }
+
+            swap = bit;
+
+            BigInteger a = FAdd(x2, z2);
+            BigInteger aa = FMul(a, a);
+            BigInteger b = FSub(x2, z2);
+            BigInteger bb = FMul(b, b);
+            BigInteger e = FSub(aa, bb);
+            BigInteger c = FAdd(x3, z3);
+            BigInteger d = FSub(x3, z3);
+            BigInteger da = FMul(d, a);
+            BigInteger cb = FMul(c, b);
+
+            BigInteger sum = FAdd(da, cb);
+            BigInteger diff = FSub(da, cb);
+            x3 = FMul(sum, sum);
+            z3 = FMul(x1, FMul(diff, diff));
+            x2 = FMul(aa, bb);
+            z2 = FMul(e, FAdd(aa, FMul(121665, e)));
+        }
+
+        if (swap != 0)
+        {
+            (x2, x3) = (x3, x2);
+            (z2, z3) = (z3, z2);
+        }
+
+        BigInteger result = FMul(x2, BigInteger.ModPow(z2, CurveP - 2, CurveP));
+        byte[] bytes = result.ToByteArray(isUnsigned: true, isBigEndian: false);
+        byte[] output = new byte[32];
+        Array.Copy(bytes, output, Math.Min(bytes.Length, 32));
+        return output;
+    }
+
+    private static BigInteger FAdd(BigInteger a, BigInteger b) => (a + b) % CurveP;
+
+    private static BigInteger FSub(BigInteger a, BigInteger b) => (a - b + CurveP) % CurveP;
+
+    private static BigInteger FMul(BigInteger a, BigInteger b) => (a * b) % CurveP;
+
     public static string NormalizeConfig(string raw)
     {
         if (string.IsNullOrWhiteSpace(raw))
@@ -284,8 +431,12 @@ public static class RobloxBypassService
             {
                 if (Regex.IsMatch(line, @"^\s*MTU\s*=", RegexOptions.IgnoreCase))
                 {
-                    lines[i] = "MTU = 1380";
                     sawMtu = true;
+                    Match mtu = Regex.Match(line, @"^\s*MTU\s*=\s*(\d+)", RegexOptions.IgnoreCase);
+                    if (!mtu.Success || !int.TryParse(mtu.Groups[1].Value, out int value) || value > 1380)
+                    {
+                        lines[i] = "MTU = 1380";
+                    }
                 }
                 else if (mtuInsertAt < 0 && Regex.IsMatch(line, @"^\s*Address\s*=", RegexOptions.IgnoreCase))
                 {
@@ -357,12 +508,17 @@ public static class RobloxBypassService
                 return (false, "WireSock could not connect with that config. Try another server on the config site and paste a fresh config.");
             }
 
-            await Task.Delay(750, ct);
-            ( _, string status) = await RunCliAsync(cli, "status", TimeSpan.FromSeconds(15), ct);
-            bool connected = status.Contains($"Connected to server using profile {ProfileName}", StringComparison.OrdinalIgnoreCase);
+            bool connected = false;
+            for (int attempt = 0; attempt < 20 && !connected; attempt++)
+            {
+                await Task.Delay(500, ct);
+                ( _, string status) = await RunCliAsync(cli, "status", TimeSpan.FromSeconds(15), ct);
+                connected = status.Contains($"Connected to server using profile {ProfileName}", StringComparison.OrdinalIgnoreCase);
+            }
+
             return connected
                 ? (true, "Bypass connected. Only Roblox uses the tunnel.")
-                : (false, "WireSock did not stay connected. Try another server on the config site and paste a fresh config.");
+                : (false, "WireSock did not stay connected. Try turning the bypass off and on again.");
         }
         catch (OperationCanceledException)
         {

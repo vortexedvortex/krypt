@@ -98,6 +98,11 @@
                         <FontIcon Glyph="&#xE9D9;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
+                <NavigationViewItem Content="FFlags" Tag="flags">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE945;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
                 <NavigationViewItem Content="Changes" Tag="changes">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE81C;" />

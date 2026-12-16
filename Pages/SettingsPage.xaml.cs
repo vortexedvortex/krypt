@@ -205,13 +205,21 @@ public sealed partial class SettingsPage : Page, IAnchorHost
         }
     }
 
+    private enum BypassChoice
+    {
+        Cancel,
+        Saved,
+        NewTunnel,
+        OwnConfig,
+    }
+
     private async Task EnableBypassAsync()
     {
         Settings settings = AppState.Current.Settings;
         bool hasSaved = RobloxBypassService.LooksValid(settings.BypassConfig);
 
-        ContentDialogResult intro = await ShowBypassIntroAsync(hasSaved);
-        if (intro == ContentDialogResult.None)
+        BypassChoice choice = await ShowBypassIntroAsync(hasSaved);
+        if (choice == BypassChoice.Cancel)
         {
             settings.BypassEnabled = false;
             settings.Save();
@@ -228,9 +236,30 @@ public sealed partial class SettingsPage : Page, IAnchorHost
             return;
         }
 
-        string? config = intro == ContentDialogResult.Primary
-            ? (hasSaved ? settings.BypassConfig : await PromptForConfigAsync())
-            : await PromptForConfigAsync(settings.BypassConfig);
+        string? config;
+        if (choice == BypassChoice.Saved)
+        {
+            config = settings.BypassConfig;
+        }
+        else if (choice == BypassChoice.NewTunnel)
+        {
+            try
+            {
+                AppState.Current.Report("Creating a free tunnel…");
+                config = RobloxBypassService.NormalizeConfig(await RobloxBypassService.CreateWarpConfigAsync());
+            }
+            catch (Exception ex)
+            {
+                AppState.Current.Report("Could not create the tunnel: " + ex.Message, true);
+                settings.BypassEnabled = false;
+                settings.Save();
+                return;
+            }
+        }
+        else
+        {
+            config = await PromptForConfigAsync(hasSaved ? settings.BypassConfig : "");
+        }
 
         if (string.IsNullOrWhiteSpace(config))
         {
@@ -251,53 +280,37 @@ public sealed partial class SettingsPage : Page, IAnchorHost
         settings.BypassConfig = config;
         settings.BypassEnabled = true;
         settings.Save();
-        AppState.Current.Report("Bypass on (experimental). Only Roblox uses the tunnel. Restart any Roblox clients that were already open.");
+        AppState.Current.Report("Bypass on. Only Roblox uses the tunnel. Restart any Roblox clients that were already open.");
     }
 
-    private async Task<ContentDialogResult> ShowBypassIntroAsync(bool hasSaved)
+    private async Task<BypassChoice> ShowBypassIntroAsync(bool hasSaved)
     {
-        var openSite = new HyperlinkButton
-        {
-            Content = RobloxBypassService.ConfigSiteUrl,
-            Margin = new Thickness(0, 8, 0, 0),
-        };
-        openSite.Click += async (_, _) =>
-        {
-            try
-            {
-                await Launcher.LaunchUriAsync(new Uri(RobloxBypassService.ConfigSiteUrl));
-            }
-            catch
-            {
-            }
-        };
-
         var panel = new StackPanel();
         panel.Children.Add(new TextBlock
         {
-            Text = "This feature is experimental. It sends only Roblox through the tunnel, so your other apps keep using your normal connection.\n\n" +
-                   "Windows has no built-in per-app VPN, so the first time you turn this on Krypt installs WireSock Secure Connect (free, from wiresock.net) and you get one Windows permission prompt. Then Krypt opens a free config page: generate a WireGuard config there, paste it back here, and Krypt connects it.\n\n" +
-                   "Some free servers cannot carry game traffic. If a join still fails, pick another server on the config page and paste a fresh config.",
+            Text = "Krypt routes only Roblox through a free private tunnel, so your other apps keep using your normal connection and Roblox can reach games again.\n\n" +
+                   "Windows has no built-in per-app VPN, so the first time you turn this on Krypt installs WireSock Secure Connect (free, from wiresock.net) and you get one Windows permission prompt. Krypt then sets up the tunnel by itself; no account or config needed.",
             TextWrapping = TextWrapping.Wrap,
         });
-        panel.Children.Add(openSite);
 
         var dialog = new ContentDialog
         {
-            Title = "Experimental feature",
+            Title = "Bypass",
             Content = panel,
-            PrimaryButtonText = hasSaved ? "Enable with saved config" : "Continue",
+            PrimaryButtonText = hasSaved ? "Use saved tunnel" : "Turn on",
+            SecondaryButtonText = hasSaved ? "Create a new tunnel" : "Paste my own config",
             CloseButtonText = "Cancel",
-            DefaultButton = hasSaved ? ContentDialogButton.Primary : ContentDialogButton.Close,
+            DefaultButton = ContentDialogButton.Primary,
             XamlRoot = XamlRoot,
         };
 
-        if (hasSaved)
+        ContentDialogResult result = await dialog.ShowAsync();
+        return result switch
         {
-            dialog.SecondaryButtonText = "Paste a new config";
-        }
-
-        return await dialog.ShowAsync();
+            ContentDialogResult.Primary => hasSaved ? BypassChoice.Saved : BypassChoice.NewTunnel,
+            ContentDialogResult.Secondary => hasSaved ? BypassChoice.NewTunnel : BypassChoice.OwnConfig,
+            _ => BypassChoice.Cancel,
+        };
     }
 
     private async Task<string?> PromptForConfigAsync(string initial = "")
@@ -369,10 +382,10 @@ public sealed partial class SettingsPage : Page, IAnchorHost
         _loading = false;
 
         RowBypass.Description = enabled
-            ? "On (experimental). Only Roblox uses your WireGuard tunnel; everything else stays direct."
+            ? "On. Only Roblox uses the tunnel; everything else stays direct."
             : hasConfig
-                ? "Experimental. A config is saved. Turn on to route only Roblox through it."
-                : "Experimental. Needs a WireGuard config. Krypt opens a free config site, then you paste the config here.";
+                ? "A tunnel is saved. Turn on to route only Roblox through it."
+                : "Routes only Roblox through a free tunnel so Roblox can launch and join games. Krypt sets it up automatically.";
     }
 
 
