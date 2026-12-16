@@ -101,7 +101,7 @@ public sealed partial class SettingsPage : Page, IAnchorHost
             }
             else
             {
-                RowCheckNow.Description = $"Krypt {_pendingUpdate.Latest} is available.";
+                RowCheckNow.Description = $"Krypt {_pendingUpdate.Label} is available.";
                 CheckNowBtn.Content = "Install";
             }
         }

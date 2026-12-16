@@ -342,7 +342,20 @@ public sealed partial class MainWindow : Window
             end++;
         }
 
-        return Version.TryParse(trimmed[..end], out Version? parsed) ? parsed : null;
+        if (!Version.TryParse(trimmed[..end], out Version? parsed))
+        {
+            return null;
+        }
+
+        // Tags like 1.1.1c are ordered 1.1.1 < 1.1.1a < 1.1.1b < 1.1.1c in the fourth part.
+        if (end < trimmed.Length && char.IsLetter(trimmed[end]) && parsed.Revision < 0)
+        {
+            int revision = char.ToLowerInvariant(trimmed[end]) - 'a' + 1;
+            int build = parsed.Build < 0 ? 0 : parsed.Build;
+            return new Version(parsed.Major, parsed.Minor, build, revision);
+        }
+
+        return parsed;
     }
 
     private static async Task<UpdateInfo?> CheckAsync(string slug, Version current)

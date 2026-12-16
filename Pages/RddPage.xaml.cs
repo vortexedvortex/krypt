@@ -20,7 +20,6 @@ public sealed partial class RddPage : Page, IAnchorHost
     private string? _pendingAnchor;
     private CancellationTokenSource? _installCts;
     private VersionCatalogData? _data;
-    private bool _studio;
 
     public RddPage()
     {
@@ -67,47 +66,6 @@ public sealed partial class RddPage : Page, IAnchorHost
         }
     }
 
-    private async void BuildType_Changed(object sender, SelectionChangedEventArgs e)
-    {
-        if (_loading)
-        {
-            return;
-        }
-
-        bool studio = BuildTypeCombo.SelectedIndex == 1;
-        if (studio == _studio)
-        {
-            return;
-        }
-
-        _studio = studio;
-        RowVersions.Description = _studio
-            ? "Roblox Studio builds. Pick one to install for studio work."
-            : "If you're using Real, the default selection is recommended as its the latest supported version.";
-
-        _data = _studio ? VersionCatalog.StudioCurrent : VersionCatalog.Current;
-        if (_data != null)
-        {
-            BindList();
-        }
-        else
-        {
-            VersionList.ItemsSource = null;
-            EmptyText.Visibility = Visibility.Visible;
-            UpdateSelectionDetails(null);
-        }
-
-        _downloadSizeWave = 12;
-        if (_data == null || VersionCatalog.IsStale(_data))
-        {
-            await RefreshListAsync();
-        }
-        else
-        {
-            _ = FillDownloadSizesAsync(0, 12);
-        }
-    }
-
     private string VersionsRoot()
     {
         string? custom = AppState.Current.Settings.RddRoot;
@@ -134,13 +92,9 @@ public sealed partial class RddPage : Page, IAnchorHost
             installed.Add("version-" + install.Version.Trim());
         }
 
-        string root = VersionsRoot();
-
         foreach (RbxVersionEntry entry in _data.Versions)
         {
-            entry.IsInstalled = _studio
-                ? File.Exists(Path.Combine(root, entry.Hash, "RobloxStudioBeta.exe"))
-                : installed.Contains(entry.Hash);
+            entry.IsInstalled = installed.Contains(entry.Hash);
         }
 
         _ = FillSizesAsync();
@@ -168,29 +122,15 @@ public sealed partial class RddPage : Page, IAnchorHost
         {
             foreach (RbxVersionEntry entry in pending)
             {
-                string? directory;
-                if (_studio)
+                string bare = entry.Hash.Replace("version-", "", StringComparison.OrdinalIgnoreCase);
+                RobloxInstall? install = AppState.Current.Installs.FirstOrDefault(i =>
+                    string.Equals(i.Version, bare, StringComparison.OrdinalIgnoreCase));
+                if (install == null)
                 {
-                    directory = Path.Combine(VersionsRoot(), entry.Hash);
-                    if (!Directory.Exists(directory))
-                    {
-                        continue;
-                    }
-                }
-                else
-                {
-                    string bare = entry.Hash.Replace("version-", "", StringComparison.OrdinalIgnoreCase);
-                    RobloxInstall? install = AppState.Current.Installs.FirstOrDefault(i =>
-                        string.Equals(i.Version, bare, StringComparison.OrdinalIgnoreCase));
-                    if (install == null)
-                    {
-                        continue;
-                    }
-
-                    directory = install.Directory;
+                    continue;
                 }
 
-                long bytes = await Task.Run(() => RobloxFinder.GetSizeBytes(directory));
+                long bytes = await Task.Run(() => RobloxFinder.GetSizeBytes(install.Directory));
                 entry.SizeText = RobloxFinder.FormatMb(bytes);
             }
         }
@@ -263,13 +203,10 @@ public sealed partial class RddPage : Page, IAnchorHost
     private async Task RefreshListAsync()
     {
         int gen = ++_refreshGen;
-        bool studio = _studio;
-        SetBusy(true, studio ? "Loading Studio builds…" : "Checking WEAO…");
+        SetBusy(true, "Checking WEAO…");
         try
         {
-            VersionCatalogData data = studio
-                ? await VersionCatalog.RefreshStudioAsync()
-                : await VersionCatalog.RefreshAsync();
+            VersionCatalogData data = await VersionCatalog.RefreshAsync();
 
             if (gen != _refreshGen)
             {
@@ -324,15 +261,13 @@ public sealed partial class RddPage : Page, IAnchorHost
 
         RowInstall.Title = entry.Title;
 
-        string support = _studio
-            ? "Roblox Studio build."
-            : entry.IsSupportedByReal
-                ? "Supported by Real."
-                : "Unsupported by Real.";
+        string support = entry.IsSupportedByReal
+            ? "Supported by Real."
+            : "Unsupported by Real.";
         string sizePart = entry.IsInstalled && !string.IsNullOrEmpty(entry.SizeText)
             ? entry.SizeText
             : entry.DownloadSizeText;
-        string channelPart = _studio || string.IsNullOrEmpty(entry.ChannelText) ? "" : $", {entry.ChannelText}";
+        string channelPart = string.IsNullOrEmpty(entry.ChannelText) ? "" : $", {entry.ChannelText}";
         RowInstall.Description = $"{entry.Hash}, {support}{channelPart}" +
             (string.IsNullOrEmpty(sizePart) ? "" : $", {sizePart}");
 
@@ -343,16 +278,8 @@ public sealed partial class RddPage : Page, IAnchorHost
 
         DeleteBtn.Visibility = entry.IsInstalled ? Visibility.Visible : Visibility.Collapsed;
 
-        if (_studio)
-        {
-            InstallBtn.Content = entry.IsInstalled ? "Installed" : "Install";
-            InstallBtn.IsEnabled = !_busy && !entry.IsInstalled;
-        }
-        else
-        {
-            InstallBtn.IsEnabled = !_busy;
-            InstallBtn.Content = entry.IsInstalled ? "Select in Launch" : "Install";
-        }
+        InstallBtn.IsEnabled = !_busy;
+        InstallBtn.Content = entry.IsInstalled ? "Select in Launch" : "Install";
     }
 
     private async void Install_Click(object sender, RoutedEventArgs e)
@@ -364,11 +291,6 @@ public sealed partial class RddPage : Page, IAnchorHost
 
         if (entry.IsInstalled)
         {
-            if (_studio)
-            {
-                return;
-            }
-
             SelectInLaunch(entry);
             return;
         }
@@ -397,7 +319,6 @@ public sealed partial class RddPage : Page, IAnchorHost
 
     private async Task RunInstallAsync(RbxVersionEntry entry)
     {
-        bool studio = _studio;
         _installCts?.Cancel();
         _installCts = new CancellationTokenSource();
         _installing = true;
@@ -417,24 +338,20 @@ public sealed partial class RddPage : Page, IAnchorHost
 
         try
         {
-            var installer = CreateInstaller(studio);
+            var installer = CreateInstaller();
             RddResult result = await installer.InstallAsync(
                 entry.Hash, VersionsRoot(), progress, _installCts.Token);
 
             AppState state = AppState.Current;
+            state.Rescan();
 
-            if (!studio)
+            string bare = result.Hash.Replace("version-", "", StringComparison.OrdinalIgnoreCase);
+            int index = state.Installs.FindIndex(i =>
+                string.Equals(i.Version, bare, StringComparison.OrdinalIgnoreCase));
+            if (index >= 0)
             {
-                state.Rescan();
-
-                string bare = result.Hash.Replace("version-", "", StringComparison.OrdinalIgnoreCase);
-                int index = state.Installs.FindIndex(i =>
-                    string.Equals(i.Version, bare, StringComparison.OrdinalIgnoreCase));
-                if (index >= 0)
-                {
-                    state.Selected = index;
-                    state.Save();
-                }
+                state.Selected = index;
+                state.Save();
             }
 
             entry.IsInstalled = true;
@@ -442,12 +359,11 @@ public sealed partial class RddPage : Page, IAnchorHost
             VersionList.SelectedItem = entry;
             UpdateSelectionDetails(entry);
 
-            string title = studio ? "Studio " + entry.Title : entry.Title;
             state.Report(
-                $"Installed {title} in {result.Elapsed.TotalSeconds:0.#}s. " +
+                $"Installed {entry.Title} in {result.Elapsed.TotalSeconds:0.#}s. " +
                 $"{FormatMb(result.BytesDownloaded)} MB downloaded, {result.Packages} packages" +
                 (result.CacheHits > 0 ? $", {result.CacheHits} from cache" : "") +
-                (studio ? "." : ". Selected in Launch."));
+                ". Selected in Launch.");
             _ = UpdateCacheSizeAsync();
         }
         catch (OperationCanceledException)
@@ -473,27 +389,24 @@ public sealed partial class RddPage : Page, IAnchorHost
         _installCts?.Cancel();
     }
 
-    private async void BrowseFolder_Click(object sender, RoutedEventArgs e)
+    private void BrowseFolder_Click(object sender, RoutedEventArgs e)
     {
-        var picker = new Windows.Storage.Pickers.FolderPicker();
-        picker.FileTypeFilter.Add("*");
-
-        if (App.Host != null)
-        {
-            WinRT.Interop.InitializeWithWindow.Initialize(
-                picker, WinRT.Interop.WindowNative.GetWindowHandle(App.Host));
-        }
-
-        Windows.Storage.StorageFolder? folder = await picker.PickSingleFolderAsync();
-        if (folder == null)
+        if (App.Host == null)
         {
             return;
         }
 
-        AppState.Current.Settings.RddRoot = folder.Path;
+        string? path = FolderDialog.PickFolder(
+            WinRT.Interop.WindowNative.GetWindowHandle(App.Host), VersionsRoot());
+        if (path == null)
+        {
+            return;
+        }
+
+        AppState.Current.Settings.RddRoot = path;
         AppState.Current.Save();
-        RowFolder.Description = folder.Path;
-        AppState.Current.Report("RDD installs go to " + folder.Path + " now.");
+        RowFolder.Description = path;
+        AppState.Current.Report("RDD installs go to " + path + " now.");
     }
 
     private void ManualUse_Click(object sender, RoutedEventArgs e)
@@ -515,7 +428,7 @@ public sealed partial class RddPage : Page, IAnchorHost
             entry = new RbxVersionEntry
             {
                 Hash = hash,
-                ChannelText = _studio ? "Studio" : "Production",
+                ChannelText = "Production",
             };
             _data.Versions.Insert(0, entry);
         }
@@ -587,14 +500,7 @@ public sealed partial class RddPage : Page, IAnchorHost
                 }
             });
             await Task.WhenAll(tasks);
-            if (_studio)
-            {
-                VersionCatalog.SaveStudioCurrent();
-            }
-            else
-            {
-                VersionCatalog.SaveCurrent();
-            }
+            VersionCatalog.SaveCurrent();
         }
         finally
         {
@@ -636,8 +542,7 @@ public sealed partial class RddPage : Page, IAnchorHost
         RefreshBtn.Content = busy ? (note ?? "Working…") : "Refresh";
         if (!busy)
         {
-            bool installedStudio = _studio && VersionList.SelectedItem is RbxVersionEntry { IsInstalled: true };
-            InstallBtn.IsEnabled = VersionList.SelectedItem is RbxVersionEntry && !installedStudio;
+            InstallBtn.IsEnabled = VersionList.SelectedItem is RbxVersionEntry;
         }
     }
 
@@ -755,7 +660,7 @@ public sealed partial class RddPage : Page, IAnchorHost
         AppState.Current.Report($"Cleared {RobloxFinder.FormatMb(bytes)} of cache.");
     }
 
-    private RddInstaller CreateInstaller(bool? studio = null)
+    private RddInstaller CreateInstaller()
     {
         var options = AppState.Current.Settings;
         string? proxy = options.ProxyEnabled
@@ -765,8 +670,7 @@ public sealed partial class RddPage : Page, IAnchorHost
             options.RddParallelism,
             options.RddUseCache,
             options.RddVerify,
-            proxy,
-            (studio ?? _studio) ? RddBinaryType.Studio : RddBinaryType.Player);
+            proxy);
     }
 
     private void RefreshRegionFixUi()
@@ -839,41 +743,6 @@ public sealed partial class RddPage : Page, IAnchorHost
         }
 
         AppState state = AppState.Current;
-
-        if (_studio)
-        {
-            string dir = Path.Combine(VersionsRoot(), entry.Hash);
-            long studioBytes = Directory.Exists(dir)
-                ? await Task.Run(() => RobloxFinder.GetSizeBytes(dir))
-                : 0;
-
-            if (Directory.Exists(dir))
-            {
-                bool ok = await ConfirmDelete.AskAsync(entry.Title, RobloxFinder.FormatMb(studioBytes), false);
-                if (!ok)
-                {
-                    return;
-                }
-
-                try
-                {
-                    await Task.Run(() => Directory.Delete(dir, true));
-                }
-                catch (Exception ex)
-                {
-                    state.Report("Could not delete Studio: " + ex.Message, true);
-                    return;
-                }
-            }
-
-            entry.IsInstalled = false;
-            entry.SizeText = "";
-            state.Report($"Deleted Studio {entry.Title}.");
-            BindList();
-            UpdateSelectionDetails(entry);
-            return;
-        }
-
         string bare = entry.Hash.Replace("version-", "", StringComparison.OrdinalIgnoreCase);
         RobloxInstall? install = state.Installs.FirstOrDefault(i =>
             string.Equals(i.Version, bare, StringComparison.OrdinalIgnoreCase));

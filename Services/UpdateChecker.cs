@@ -8,6 +8,7 @@ namespace Krypt.Services;
 public sealed class UpdateInfo
 {
     public required Version Latest { get; init; }
+    public string Label { get; init; } = "";
     public required string ZipUrl { get; init; }
     public string ReleaseUrl { get; init; } = "";
 }
@@ -48,7 +49,26 @@ public static class UpdateChecker
             end++;
         }
 
-        return Version.TryParse(trimmed[..end], out Version? parsed) ? parsed : null;
+        if (!Version.TryParse(trimmed[..end], out Version? parsed))
+        {
+            return null;
+        }
+
+        // Tags like 1.1.1c are ordered 1.1.1 < 1.1.1a < 1.1.1b < 1.1.1c in the fourth part.
+        if (end < trimmed.Length && char.IsLetter(trimmed[end]) && parsed.Revision < 0)
+        {
+            int revision = char.ToLowerInvariant(trimmed[end]) - 'a' + 1;
+            int build = parsed.Build < 0 ? 0 : parsed.Build;
+            return new Version(parsed.Major, parsed.Minor, build, revision);
+        }
+
+        return parsed;
+    }
+
+    private static string TagLabel(string tag)
+    {
+        string label = tag.Trim().TrimStart('v', 'V');
+        return label.Length > 0 ? label : "";
     }
 
     public static bool SlugConfigured(string? slug) =>
@@ -82,9 +102,11 @@ public static class UpdateChecker
                     return null;
                 }
 
+                string redirectLabel = TagLabel(redirectTag);
                 return new UpdateInfo
                 {
                     Latest = redirected,
+                    Label = redirectLabel.Length > 0 ? redirectLabel : redirected.ToString(3),
                     ZipUrl = $"https://github.com/{slug.Trim()}/releases/download/{redirectTag}/Krypt-{redirectTag}.zip",
                     ReleaseUrl = finalUrl,
                 };
@@ -136,9 +158,11 @@ public static class UpdateChecker
             return null;
         }
 
+        string label = TagLabel(tag);
         return new UpdateInfo
         {
             Latest = latest,
+            Label = label.Length > 0 ? label : latest.ToString(3),
             ZipUrl = zipUrl,
             ReleaseUrl = root.TryGetProperty("html_url", out JsonElement h) ? h.GetString() ?? "" : "",
         };

@@ -10,12 +10,6 @@ using System.Security.Cryptography;
 
 namespace Krypt.Services;
 
-public enum RddBinaryType
-{
-    Player,
-    Studio,
-}
-
 public sealed class RddProgress
 {
     public string Phase { get; init; } = "";
@@ -80,23 +74,6 @@ public sealed class RddInstaller
         ["extracontent-places.zip"] = "ExtraContent/places/",
     };
 
-    private static readonly Dictionary<string, string> StudioRoots = new(ExtractRoots, StringComparer.OrdinalIgnoreCase)
-    {
-        ["RobloxStudio.zip"] = "",
-        ["ApplicationConfig.zip"] = "ApplicationConfig/",
-        ["content-studio_svg_textures.zip"] = "content/studio_svg_textures/",
-        ["content-qt_translations.zip"] = "content/qt_translations/",
-        ["content-api-docs.zip"] = "content/api_docs/",
-        ["extracontent-scripts.zip"] = "ExtraContent/scripts/",
-        ["BuiltInPlugins.zip"] = "BuiltInPlugins/",
-        ["BuiltInStandalonePlugins.zip"] = "BuiltInStandalonePlugins/",
-        ["Plugins.zip"] = "Plugins/",
-        ["Qml.zip"] = "Qml/",
-        ["StudioFonts.zip"] = "StudioFonts/",
-        ["studiocontent-models.zip"] = "StudioContent/models/",
-        ["studiocontent-textures.zip"] = "StudioContent/textures/",
-    };
-
     private sealed class Package
     {
         public required string Name;
@@ -123,23 +100,17 @@ public sealed class RddInstaller
     private readonly int _parallelism;
     private readonly bool _useCache;
     private readonly bool _verify;
-    private readonly RddBinaryType _binaryType;
-
-    private Dictionary<string, string> Roots =>
-        _binaryType == RddBinaryType.Studio ? StudioRoots : ExtractRoots;
 
     public RddInstaller(
         int parallelism = Parallelism,
         bool useCache = true,
         bool verify = true,
-        string? proxyUrl = null,
-        RddBinaryType binaryType = RddBinaryType.Player)
+        string? proxyUrl = null)
     {
         _parallelism = Math.Clamp(parallelism, 1, 32);
         _useCache = useCache;
         _verify = verify;
         _proxyUrl = proxyUrl;
-        _binaryType = binaryType;
 
         _handler = new SocketsHttpHandler
         {
@@ -253,9 +224,8 @@ public sealed class RddInstaller
         _startedAt = started;
         _lastReportAt = 0;
 
-        bool studio = _binaryType == RddBinaryType.Studio;
         string outDir = Path.Combine(versionsRoot, hash);
-        string exePath = Path.Combine(outDir, studio ? "RobloxStudioBeta.exe" : "RobloxPlayerBeta.exe");
+        string exePath = Path.Combine(outDir, "RobloxPlayerBeta.exe");
         Directory.CreateDirectory(outDir);
         string cacheDir = Path.Combine(CacheRoot, hash);
         Directory.CreateDirectory(cacheDir);
@@ -268,12 +238,10 @@ public sealed class RddInstaller
             throw new InvalidDataException("Manifest listed no packages.");
         }
 
-        string required = studio ? "RobloxStudio.zip" : "RobloxApp.zip";
+        const string required = "RobloxApp.zip";
         if (!_packages.Any(p => string.Equals(p.Name, required, StringComparison.OrdinalIgnoreCase)))
         {
-            throw new InvalidDataException(studio
-                ? "That build is not a Roblox Studio build (no RobloxStudio.zip in its manifest)."
-                : "That build is not a WindowsPlayer build (no RobloxApp.zip in its manifest).");
+            throw new InvalidDataException("That build is not a WindowsPlayer build (no RobloxApp.zip in its manifest).");
         }
 
         long total = _packages.Sum(p => p.Compressed);
@@ -301,7 +269,7 @@ public sealed class RddInstaller
 
         if (!File.Exists(exePath))
         {
-            throw new InvalidDataException($"Install finished but {(studio ? "RobloxStudioBeta.exe" : "RobloxPlayerBeta.exe")} is missing.");
+            throw new InvalidDataException("Install finished but RobloxPlayerBeta.exe is missing.");
         }
 
         TimeSpan elapsed = Stopwatch.GetElapsedTime(started);
@@ -464,7 +432,7 @@ public sealed class RddInstaller
             Interlocked.Increment(ref _cacheHits);
         }
 
-        string root = Roots.TryGetValue(pkg.Name, out string? mapped) ? mapped : "";
+        string root = ExtractRoots.TryGetValue(pkg.Name, out string? mapped) ? mapped : "";
         if (mapped == null)
         {
             string dest = Path.Combine(outDir, pkg.Name);

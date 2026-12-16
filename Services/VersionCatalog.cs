@@ -135,19 +135,11 @@ public static class VersionCatalog
     private static readonly HttpClient Http = CreateClient();
 
     private static VersionCatalogData? _current;
-    private static VersionCatalogData? _studio;
 
-    private const string StudioHistoryUrl =
-        "https://raw.githubusercontent.com/MaximumADHD/Roblox-Client-Tracker/roblox/version-history.json";
-    private const string StudioVersionUrl =
-        "https://raw.githubusercontent.com/Roblox/creator-docs/refs/heads/main/content/en-us/reference/engine/STUDIO_VERSION";
-
-    private static string Folder =>
+private static string Folder =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "KryptLauncher");
 
-    private static string CachePath => Path.Combine(Folder, "version-cache.json");
-
-    private static string StudioCachePath => Path.Combine(Folder, "studio-cache.json");
+    private static string CachePath => Path.Combine(Folder, "version-cache.json");
 
     private static HttpClient CreateClient()
     {
@@ -162,164 +154,6 @@ public static class VersionCatalog
         return client;
     }
 
-    public static VersionCatalogData? StudioCurrent => _studio ?? LoadStudioCache();
-
-    public static void SaveStudioCurrent()
-    {
-        if (_studio != null)
-        {
-            SaveCache(StudioCachePath, _studio);
-        }
-    }
-
-    public static VersionCatalogData? LoadStudioCache()
-    {
-        if (_studio != null)
-        {
-            return _studio;
-        }
-
-        try
-        {
-            if (File.Exists(StudioCachePath))
-            {
-                string text = File.ReadAllText(StudioCachePath);
-                _studio = JsonSerializer.Deserialize<VersionCatalogData>(text);
-                return _studio;
-            }
-        }
-        catch
-        {
-        }
-
-        return _studio;
-    }
-
-    public static async Task<VersionCatalogData> RefreshStudioAsync(CancellationToken ct = default)
-    {
-        var data = new VersionCatalogData
-        {
-            CheckedAt = DateTimeOffset.UtcNow,
-            Source = "Roblox-Client-Tracker",
-        };
-
-        var byHash = new Dictionary<string, RbxVersionEntry>(StringComparer.OrdinalIgnoreCase);
-
-        void Add(string? friendly, string? hash)
-        {
-            if (string.IsNullOrWhiteSpace(hash))
-            {
-                return;
-            }
-
-            hash = hash.Trim();
-            if (!hash.StartsWith("version-", StringComparison.OrdinalIgnoreCase) || hash.Length < 10)
-            {
-                return;
-            }
-
-            if (!byHash.TryGetValue(hash, out RbxVersionEntry? entry))
-            {
-                entry = new RbxVersionEntry { Hash = hash, ChannelText = "Studio" };
-                byHash[hash] = entry;
-            }
-
-            if (!string.IsNullOrWhiteSpace(friendly) && string.IsNullOrEmpty(entry.Friendly))
-            {
-                entry.Friendly = friendly.Trim();
-            }
-        }
-
-        string? historyText = null;
-        string? versionText = null;
-
-        try
-        {
-            Task<string> historyTask = Http.GetStringAsync(StudioHistoryUrl, ct);
-            Task<string> versionTask = Http.GetStringAsync(StudioVersionUrl, ct);
-
-            try
-            {
-                historyText = await historyTask;
-            }
-            catch
-            {
-            }
-
-            try
-            {
-                versionText = await versionTask;
-            }
-            catch
-            {
-            }
-        }
-        catch
-        {
-        }
-
-        try
-        {
-            if (!string.IsNullOrEmpty(historyText))
-            {
-                using JsonDocument doc = JsonDocument.Parse(historyText);
-                foreach (JsonProperty prop in doc.RootElement.EnumerateObject())
-                {
-                    Add(prop.Name, prop.Value.GetString());
-                }
-            }
-        }
-        catch
-        {
-        }
-
-        try
-        {
-            if (!string.IsNullOrEmpty(versionText))
-            {
-                string[] lines = versionText.Split('\n',
-                    StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-                if (lines.Length >= 2)
-                {
-                    Add(lines[0], lines[1]);
-                }
-            }
-        }
-        catch
-        {
-        }
-
-        if (byHash.Count == 0)
-        {
-            try
-            {
-                using JsonDocument doc = JsonDocument.Parse(
-                    await Http.GetStringAsync("https://clientsettingscdn.roblox.com/v2/client-version/WindowsStudio64", ct));
-                JsonElement root = doc.RootElement;
-                string? hash = root.TryGetProperty("clientVersionUpload", out JsonElement h) ? h.GetString() : null;
-                string? friendly = root.TryGetProperty("version", out JsonElement v) ? v.GetString() : null;
-                Add(friendly ?? hash, hash);
-            }
-            catch
-            {
-            }
-        }
-
-        data.Versions = byHash.Values
-            .OrderByDescending(e => FriendlyKey(e.Friendly))
-            .ThenByDescending(e => e.Hash)
-            .ToList();
-
-        if (data.Versions.Count > 0)
-        {
-            data.CurrentHash = data.Versions[0].Hash;
-        }
-
-        _studio = data;
-        SaveCache(StudioCachePath, data);
-        return data;
-    }
-
     public static VersionCatalogData? Current => _current ?? LoadCache();
 
     public static void SaveCurrent()

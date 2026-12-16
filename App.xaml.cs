@@ -77,7 +77,7 @@ public partial class App : Application
             UpdateInfo? update = await UpdateChecker.CheckAsync(state.Settings.UpdateRepo);
             if (update != null)
             {
-                state.Report($"Krypt {update.Latest} is out. Open Settings and look under Updates to install it.");
+                state.Report($"Krypt {update.Label} is out. Open Settings and look under Updates to install it.");
             }
         }
         catch

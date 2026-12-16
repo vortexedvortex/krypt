@@ -34,14 +34,6 @@
                                           Description="If you're using Real, the default selection is recommended as its the latest supported version.">
                         <controls:SettingsRow.Body>
                             <StackPanel Orientation="Horizontal" Spacing="8">
-                                <ComboBox x:Name="BuildTypeCombo"
-                                          Width="128"
-                                          VerticalAlignment="Center"
-                                          SelectedIndex="0"
-                                          SelectionChanged="BuildType_Changed">
-                                    <ComboBoxItem Content="Roblox Player" />
-                                    <ComboBoxItem Content="Roblox Studio" />
-                                </ComboBox>
                                 <TextBox x:Name="FilterBox"
                                          PlaceholderText="Filter versions"
                                          ToolTipService.ToolTip="type a version number or hash"
