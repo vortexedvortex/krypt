@@ -1,11 +1,16 @@
 using System.Diagnostics;
 using System.IO.Compression;
 using System.Net.Http;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using Microsoft.UI;
+using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Graphics;
+using Windows.UI;
 
 namespace KryptLauncherApp;
 
@@ -13,78 +18,30 @@ public sealed partial class MainWindow : Window
 {
     private const string DefaultSlug = "vortexedvortex/krypt";
 
-    private const string Html = """
-        <!DOCTYPE html>
-        <html>
-        <head>
-        <meta charset="utf-8">
-        <style>
-          * { box-sizing: border-box; }
-          body { margin: 0; font-family: 'Segoe UI', sans-serif; background: #ffffff; color: #111111; display: flex; height: 100vh; }
-          .left { flex: 1; padding: 22px 24px; display: flex; flex-direction: column; }
-          h1 { font-size: 22px; margin: 0 0 4px 0; font-weight: 600; }
-          .meta { font-size: 12px; color: #666666; line-height: 1.5; }
-          .status { font-size: 13px; margin-top: auto; }
-          .speed { font-size: 13px; color: #444444; margin-top: 4px; min-height: 17px; }
-          .bar { height: 4px; background: #e6e6e6; margin-top: 14px; }
-          .barfill { height: 100%; background: #111111; width: 0%; }
-          .right { width: 238px; background: #f4f4f5; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
-          .matrix { display: grid; grid-template-columns: repeat(14, 1fr); gap: 3px; flex: 1; }
-          .cell { background: #d9d9de; }
-          .cell.on { background: #111111; }
-          .pct { color: #111111; font-size: 18px; font-weight: 600; text-align: center; }
-        </style>
-        </head>
-        <body>
-          <div class="left">
-            <h1>Krypt</h1>
-            <div class="meta" id="cur">Current version -</div>
-            <div class="meta" id="lat"></div>
-            <div class="status" id="status">Checking for updates...</div>
-            <div class="speed" id="speed"></div>
-            <div class="bar"><div class="barfill" id="barfill"></div></div>
-          </div>
-          <div class="right">
-            <div class="matrix" id="matrix"></div>
-            <div class="pct" id="pct">0%</div>
-          </div>
-          <script>
-            const cells = [];
-            const matrix = document.getElementById('matrix');
-            for (let i = 0; i < 168; i++) {
-              const d = document.createElement('div');
-              d.className = 'cell';
-              matrix.appendChild(d);
-              cells.push(d);
-            }
-            window.setProgress = (f) => {
-              const n = Math.round(f * cells.length);
-              for (let i = 0; i < cells.length; i++) {
-                cells[i].className = i < n ? 'cell on' : 'cell';
-              }
-              document.getElementById('barfill').style.width = (f * 100) + '%';
-              document.getElementById('pct').textContent = Math.round(f * 100) + '%';
-            };
-            window.setStatus = (t) => { document.getElementById('status').textContent = t; };
-            window.setSpeed = (t) => { document.getElementById('speed').textContent = t; };
-            window.setVersions = (c, l) => {
-              document.getElementById('cur').textContent = 'Current version ' + c;
-              document.getElementById('lat').textContent = l || '';
-            };
-          </script>
-        </body>
-        </html>
-        """;
+    // Window size in device-independent pixels.
+    private const int BaseWidth = 440;
+    private const int BaseHeight = 184;
 
     private readonly bool _skipUpdate;
+    private AppWindow? _appWindow;
     private bool _ran;
 
     public MainWindow(bool skipUpdate)
     {
         _skipUpdate = skipUpdate;
         InitializeComponent();
+
         Title = "Krypt";
+        ExtendsContentIntoTitleBar = true;
+        SetTitleBar(TitleBar);
+
+        ApplyBackdrop();
         PlaceWindow();
+        LoadLogo();
+
+        Root.ActualThemeChanged += (_, _) => ApplyTitleBarColors();
+        Root.Loaded += (_, _) => ApplyTitleBarColors();
+
         Activated += async (_, _) =>
         {
             if (_ran)
@@ -93,12 +50,60 @@ public sealed partial class MainWindow : Window
             }
 
             _ran = true;
-            await Browser.EnsureCoreWebView2Async();
-            Browser.CoreWebView2.Settings.IsWebMessageEnabled = false;
-            Browser.NavigateToString(Html);
-            await Task.Delay(350);
             await RunAsync();
         };
+    }
+
+    private void ApplyBackdrop()
+    {
+        if (MicaController.IsSupported())
+        {
+            SystemBackdrop = new MicaBackdrop { Kind = MicaKind.BaseAlt };
+            Root.Background = new SolidColorBrush(Colors.Transparent);
+        }
+    }
+
+    private void LoadLogo()
+    {
+        string logo = Path.Combine(AppContext.BaseDirectory, "Assets", "app.png");
+        if (File.Exists(logo))
+        {
+            TitleLogo.Source = new BitmapImage(new Uri(logo));
+        }
+    }
+
+    private void ApplyTitleBarColors()
+    {
+        if (_appWindow == null || !AppWindowTitleBar.IsCustomizationSupported())
+        {
+            return;
+        }
+
+        AppWindowTitleBar bar = _appWindow.TitleBar;
+        bool light = Root.ActualTheme == ElementTheme.Light;
+        Color foreground = light
+            ? Color.FromArgb(255, 26, 26, 26)
+            : Color.FromArgb(255, 255, 255, 255);
+        Color dim = light
+            ? Color.FromArgb(255, 110, 110, 110)
+            : Color.FromArgb(255, 160, 160, 160);
+
+        bar.ButtonBackgroundColor = Colors.Transparent;
+        bar.ButtonInactiveBackgroundColor = Colors.Transparent;
+        bar.ButtonHoverBackgroundColor = light
+            ? Color.FromArgb(20, 0, 0, 0)
+            : Color.FromArgb(32, 255, 255, 255);
+        bar.ButtonPressedBackgroundColor = light
+            ? Color.FromArgb(32, 0, 0, 0)
+            : Color.FromArgb(48, 255, 255, 255);
+        bar.ButtonForegroundColor = foreground;
+        bar.ButtonHoverForegroundColor = foreground;
+        bar.ButtonPressedForegroundColor = foreground;
+        bar.ButtonInactiveForegroundColor = dim;
+        bar.BackgroundColor = Colors.Transparent;
+        bar.InactiveBackgroundColor = Colors.Transparent;
+        bar.ForegroundColor = foreground;
+        bar.InactiveForegroundColor = dim;
     }
 
     private void PlaceWindow()
@@ -106,6 +111,7 @@ public sealed partial class MainWindow : Window
         IntPtr hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
         WindowId id = Win32Interop.GetWindowIdFromWindow(hwnd);
         AppWindow window = AppWindow.GetFromWindowId(id);
+        _appWindow = window;
 
         string iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "app.ico");
         if (File.Exists(iconPath))
@@ -113,13 +119,21 @@ public sealed partial class MainWindow : Window
             window.SetIcon(iconPath);
         }
 
-        window.Resize(new SizeInt32(640, 360));
+        double scale = GetDpiForWindow(hwnd) / 96.0;
+        if (scale <= 0)
+        {
+            scale = 1;
+        }
+
+        int width = (int)Math.Round(BaseWidth * scale);
+        int height = (int)Math.Round(BaseHeight * scale);
+        window.Resize(new SizeInt32(width, height));
 
         DisplayArea area = DisplayArea.GetFromWindowId(id, DisplayAreaFallback.Primary);
         RectInt32 work = area.WorkArea;
         window.Move(new PointInt32(
-            work.X + (work.Width - 640) / 2,
-            work.Y + (work.Height - 360) / 2));
+            work.X + (work.Width - width) / 2,
+            work.Y + (work.Height - height) / 2));
 
         if (window.Presenter is OverlappedPresenter presenter)
         {
@@ -129,41 +143,98 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    [DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(IntPtr hwnd);
+
+    private void ShowState(string headline, string meta, double? fraction = null, bool indeterminate = false, bool showBar = true)
+    {
+        Headline.Text = headline;
+        Meta.Text = meta;
+        Bar.Visibility = showBar ? Visibility.Visible : Visibility.Collapsed;
+
+        if (indeterminate)
+        {
+            Bar.IsIndeterminate = true;
+        }
+        else
+        {
+            Bar.IsIndeterminate = false;
+            Bar.Value = Math.Clamp(fraction ?? 0, 0, 1) * 100;
+        }
+    }
+
+    private void ShowDownloadProgress(string label, long done, long total, double bytesPerSecond)
+    {
+        Headline.Text = $"Downloading Krypt {label}";
+
+        var parts = new List<string>();
+        if (total > 0)
+        {
+            parts.Add($"{done / 1048576.0:0.0} / {total / 1048576.0:0.0} MB");
+        }
+
+        if (bytesPerSecond > 0)
+        {
+            parts.Add(FormatSpeed(bytesPerSecond));
+        }
+
+        long remaining = total - done;
+        if (bytesPerSecond > 0 && remaining > 0)
+        {
+            parts.Add(FormatEta(remaining / bytesPerSecond));
+        }
+
+        Meta.Text = string.Join(" · ", parts);
+    }
+
     private async Task RunAsync()
     {
         string appDir = AppContext.BaseDirectory;
         string appExe = Path.Combine(appDir, "Krypt.exe");
 
+        TryDeleteFile(Path.Combine(appDir, "KryptLauncher.exe.old"));
+        ApplyPendingSelf(appDir);
+
+        Version current = new(0, 0, 0);
+        string display = "0.0.0";
+        bool installing = false;
+
         try
         {
-            Version current = GetAppVersion(appExe);
-            await JsVersions(GetDisplayVersion(appExe, current), "");
+            current = GetAppVersion(appExe);
+            display = GetDisplayVersion(appExe, current);
+            TitleVersion.Text = display;
 
-            if (!_skipUpdate)
+            string? slug = _skipUpdate ? null : ReadSlug();
+            if (slug != null)
             {
-                string? slug = ReadSlug();
-                if (slug != null)
+                ShowState("Checking for updates…", "", indeterminate: true);
+                UpdateInfo? update = await CheckAsync(slug, current);
+                if (update != null)
                 {
-                    await JsStatus("Checking for updates...");
-                    UpdateInfo? update = await CheckAsync(slug, current);
-                    if (update != null)
-                    {
-                        await JsVersions(current.ToString(3), $"New version {update.Latest} found");
-                        await DownloadAndInstallAsync(update, appDir);
-                        await JsStatus($"Updated to {update.Latest}. Opening Krypt...");
-                        await JsVersions(update.Latest.ToString(3), "");
-                        await JsProgress(1);
-                    }
-                    else
-                    {
-                        await JsStatus("You are up to date. Opening Krypt...");
-                    }
+                    installing = true;
+                    await DownloadAndInstallAsync(update, appDir);
+                    string installed = UpdateLabel(update);
+                    ShowState($"Updated to {installed}", "", 1);
+                    TitleVersion.Text = installed;
+                }
+                else
+                {
+                    ShowState("Up to date", "", 1);
                 }
             }
+            else
+            {
+                ShowState("Starting Krypt…", "", showBar: false);
+            }
         }
-        catch
+        catch (Exception ex)
         {
-            await JsStatus("Update check failed. Opening Krypt anyway...");
+            ShowState(
+                installing ? "Update failed. Starting current Krypt…" : "Couldn't check for updates. Starting Krypt…",
+                ex.Message.Trim(),
+                showBar: false);
+            TitleVersion.Text = display;
         }
 
         int holdMs = Environment.GetEnvironmentVariable("KRYPT_LAUNCHER_HOLD") == "1" ? 30000 : 600;
@@ -172,21 +243,10 @@ public sealed partial class MainWindow : Window
         Close();
     }
 
-    private Task JsStatus(string text) => Js("setStatus", text);
-    private Task JsSpeed(string text) => Js("setSpeed", text);
-    private Task JsProgress(double fraction) => Js("setProgress", fraction);
-    private Task JsVersions(string current, string latest) => Js("setVersions", current, latest);
-
-    private async Task Js(string function, params object[] args)
+    private static string UpdateLabel(UpdateInfo update)
     {
-        if (Browser.CoreWebView2 == null)
-        {
-            return;
-        }
-
-        string joined = string.Join(",", args.Select(a =>
-            a is string s ? JsonSerializer.Serialize(s) : Convert.ToString(a, System.Globalization.CultureInfo.InvariantCulture)));
-        await Browser.CoreWebView2.ExecuteScriptAsync($"window.{function}({joined})");
+        string label = update.Tag.TrimStart('v', 'V');
+        return label.Length > 0 ? label : update.Latest.ToString(3);
     }
 
     private static string GetDisplayVersion(string appExe, Version fallback)
@@ -354,7 +414,8 @@ public sealed partial class MainWindow : Window
 
     private async Task DownloadAndInstallAsync(UpdateInfo update, string appDir)
     {
-        await JsStatus($"Downloading Krypt {update.Latest}...");
+        string label = UpdateLabel(update);
+        ShowState($"Downloading Krypt {label}", "", indeterminate: true);
 
         string zipPath = Path.Combine(Path.GetTempPath(), $"Krypt-update-{Guid.NewGuid():N}.zip");
         string stage = Path.Combine(Path.GetTempPath(), $"Krypt-stage-{Guid.NewGuid():N}");
@@ -368,6 +429,11 @@ public sealed partial class MainWindow : Window
             response.EnsureSuccessStatusCode();
 
             long total = response.Content.Headers.ContentLength ?? 0;
+            if (total > 0)
+            {
+                ShowState($"Downloading Krypt {label}", "0.0 / " + $"{total / 1048576.0:0.0} MB", 0);
+            }
+
             long done = 0;
             long started = Stopwatch.GetTimestamp();
             long lastReport = 0;
@@ -382,20 +448,24 @@ public sealed partial class MainWindow : Window
                 await dest.WriteAsync(buffer.AsMemory(0, read));
                 done += read;
 
+                if (total <= 0)
+                {
+                    continue;
+                }
+
                 long now = Stopwatch.GetTimestamp();
-                if (total > 0 && now - lastReport >= Stopwatch.Frequency / 10)
+                if (now - lastReport >= Stopwatch.Frequency / 10)
                 {
                     lastReport = now;
-                    double fraction = (double)done / total;
-                    await JsProgress(fraction);
                     double seconds = Stopwatch.GetElapsedTime(started).TotalSeconds;
                     double speed = seconds > 0.25 ? done / seconds : 0;
-                    await JsStatus($"Downloading Krypt {update.Latest}");
-                    await JsSpeed(FormatSpeed(speed));
+                    Bar.IsIndeterminate = false;
+                    Bar.Value = Math.Clamp((double)done / total, 0, 1) * 100;
+                    ShowDownloadProgress(label, done, total, speed);
                 }
             }
 
-            await JsStatus("Installing update...");
+            ShowState("Installing update…", "Unpacking files", indeterminate: true);
             Directory.CreateDirectory(stage);
             ZipFile.ExtractToDirectory(zipPath, stage);
 
@@ -404,6 +474,9 @@ public sealed partial class MainWindow : Window
                 string relative = Path.GetRelativePath(stage, file);
                 if (string.Equals(relative, "KryptLauncher.exe", StringComparison.OrdinalIgnoreCase))
                 {
+                    // Can't overwrite the running bootstrapper. Park the new one next to it
+                    // and swap it in after the other files are in place.
+                    File.Copy(file, Path.Combine(appDir, "KryptLauncher.exe.new"), overwrite: true);
                     continue;
                 }
 
@@ -411,6 +484,8 @@ public sealed partial class MainWindow : Window
                 Directory.CreateDirectory(Path.GetDirectoryName(target)!);
                 File.Copy(file, target, overwrite: true);
             }
+
+            TryReplaceSelf(appDir);
         }
         finally
         {
@@ -419,10 +494,54 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private static void ApplyPendingSelf(string appDir)
+    {
+        try
+        {
+            string pending = Path.Combine(appDir, "KryptLauncher.exe.new");
+            if (!File.Exists(pending))
+            {
+                return;
+            }
+
+            string current = Path.Combine(appDir, "KryptLauncher.exe");
+            string old = current + ".old";
+            TryDeleteFile(old);
+            if (File.Exists(current))
+            {
+                File.Move(current, old);
+            }
+
+            File.Move(pending, current);
+        }
+        catch
+        {
+        }
+    }
+
+    private static void TryReplaceSelf(string appDir)
+    {
+        // A running exe can't be overwritten, but it can be renamed, then the new copy moves in.
+        ApplyPendingSelf(appDir);
+    }
+
     private static string FormatSpeed(double bytesPerSecond) =>
         bytesPerSecond >= 1024 * 1024
             ? $"{bytesPerSecond / 1048576.0:0.#} MB/s"
             : $"{bytesPerSecond / 1024.0:0} KB/s";
+
+    private static string FormatEta(double seconds)
+    {
+        TimeSpan eta = TimeSpan.FromSeconds(Math.Max(1, seconds));
+        if (eta.TotalHours >= 1)
+        {
+            return $"~{eta.TotalHours:0.#} hr left";
+        }
+
+        return eta.TotalSeconds >= 90
+            ? $"~{Math.Round(eta.TotalMinutes)} min left"
+            : $"~{Math.Max(1, (int)Math.Round(eta.TotalSeconds))}s left";
+    }
 
     private static void Launch(string appExe)
     {
