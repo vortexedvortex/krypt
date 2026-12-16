@@ -2,6 +2,12 @@
 
 a roblox launcher for people who run way too many clients.
 
+## install
+
+**[download Krypt-Setup.exe](https://github.com/vortexedvortex/krypt/releases/latest/download/Krypt-Setup.exe)** and run it. the latest release is [here](https://github.com/vortexedvortex/krypt/releases/latest).
+
+it installs Krypt for your user (no admin prompt), puts shortcuts on the desktop and start menu, and opens Krypt when it finishes. windows 10/11 x64, everything is bundled.
+
 ## what it does
 
 - launch up to 32 roblox clients at once, one by one with readiness checks so none of them get cut off
@@ -25,6 +31,12 @@ for a standalone copy:
 
 ```
 dotnet publish KryptLauncher.csproj -c Release -r win-x64 --self-contained true -o publish
+```
+
+to build the release zip and the installer, install [Inno Setup 6](https://jrsoftware.org/isdl.php) and run:
+
+```
+powershell -ExecutionPolicy Bypass -File tools\Release.ps1
 ```
 
 ## notes
