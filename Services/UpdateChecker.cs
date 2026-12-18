@@ -246,21 +246,44 @@ public static class UpdateChecker
         }
 
         string scriptPath = Path.Combine(baseFolder, "apply-update.ps1");
+        string target = Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory);
         File.WriteAllText(scriptPath, """
-            param([string]$Src, [string]$Dst)
-            $deadline = (Get-Date).AddSeconds(90)
-            while ((Get-Date) -lt $deadline -and (Get-Process -Name 'Krypt' -ErrorAction SilentlyContinue)) {
-                Start-Sleep -Milliseconds 400
+            param([string]$Src, [string]$Dst, [int]$WaitPid)
+            $log = Join-Path (Split-Path -Parent $PSCommandPath) 'apply-update.log'
+            Remove-Item -LiteralPath $log -Force -ErrorAction SilentlyContinue
+            try {
+                $deadline = (Get-Date).AddSeconds(90)
+                while ((Get-Date) -lt $deadline -and (Get-Process -Id $WaitPid -ErrorAction SilentlyContinue)) {
+                    Start-Sleep -Milliseconds 250
+                }
+                while ((Get-Date) -lt $deadline -and (Get-Process -Name 'Krypt' -ErrorAction SilentlyContinue)) {
+                    Start-Sleep -Milliseconds 250
+                }
+                Start-Sleep -Milliseconds 800
+                $err = ''
+                for ($try = 0; $try -lt 12; $try++) {
+                    try {
+                        Copy-Item -Path (Join-Path $Src '*') -Destination $Dst -Recurse -Force -ErrorAction Stop
+                        $err = ''
+                        break
+                    } catch {
+                        $err = $_.Exception.Message
+                        Start-Sleep -Milliseconds 500
+                    }
+                }
+                if ($err) { throw $err }
+                Remove-Item -LiteralPath $Src -Recurse -Force -ErrorAction SilentlyContinue
+                $exe = Join-Path $Dst 'KryptLauncher.exe'
+                if (-not (Test-Path -LiteralPath $exe)) { $exe = Join-Path $Dst 'Krypt.exe' }
+                Start-Process -FilePath $exe -WorkingDirectory $Dst
+            } catch {
+                "Update apply failed: " + $_.Exception.Message | Set-Content -LiteralPath $log
             }
-            Start-Sleep -Seconds 1
-            Copy-Item -Path (Join-Path $Src '*') -Destination $Dst -Recurse -Force
-            Remove-Item -LiteralPath $Src -Recurse -Force -ErrorAction SilentlyContinue
-            Start-Process -FilePath (Join-Path $Dst 'Krypt.exe')
             Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue
             """);
 
         Process.Start(new ProcessStartInfo("powershell.exe",
-            $"-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{scriptPath}\" -Src \"{stage}\" -Dst \"{AppContext.BaseDirectory}\"")
+            $"-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{scriptPath}\" -Src \"{stage}\" -Dst \"{target}\" -WaitPid {Environment.ProcessId}")
         {
             UseShellExecute = false,
             CreateNoWindow = true,

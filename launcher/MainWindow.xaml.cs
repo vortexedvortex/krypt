@@ -198,6 +198,8 @@ public sealed partial class MainWindow : Window
         Version current = new(0, 0, 0);
         string display = "0.0.0";
         bool installing = false;
+        bool failed = false;
+        bool handingOff = false;
 
         try
         {
@@ -217,6 +219,7 @@ public sealed partial class MainWindow : Window
                     string installed = UpdateLabel(update);
                     ShowState($"Updated to {installed}", "", 1);
                     TitleVersion.Text = installed;
+                    handingOff = true;
                 }
                 else
                 {
@@ -230,6 +233,7 @@ public sealed partial class MainWindow : Window
         }
         catch (Exception ex)
         {
+            failed = installing;
             ShowState(
                 installing ? "Update failed. Starting current Krypt…" : "Couldn't check for updates. Starting Krypt…",
                 ex.Message.Trim(),
@@ -237,9 +241,14 @@ public sealed partial class MainWindow : Window
             TitleVersion.Text = display;
         }
 
-        int holdMs = Environment.GetEnvironmentVariable("KRYPT_LAUNCHER_HOLD") == "1" ? 30000 : 600;
+        int holdMs = Environment.GetEnvironmentVariable("KRYPT_LAUNCHER_HOLD") == "1" ? 30000 : failed ? 3500 : handingOff ? 900 : 600;
         await Task.Delay(holdMs);
-        Launch(appExe);
+
+        if (!handingOff)
+        {
+            Launch(appExe);
+        }
+
         Close();
     }
 
@@ -451,59 +460,92 @@ public sealed partial class MainWindow : Window
             long started = Stopwatch.GetTimestamp();
             long lastReport = 0;
 
-            await using Stream source = await response.Content.ReadAsStreamAsync();
-            await using var dest = new FileStream(zipPath, FileMode.Create, FileAccess.Write, FileShare.None, 128 * 1024, useAsync: true);
-
-            byte[] buffer = new byte[128 * 1024];
-            int read;
-            while ((read = await source.ReadAsync(buffer)) > 0)
             {
-                await dest.WriteAsync(buffer.AsMemory(0, read));
-                done += read;
+                await using Stream source = await response.Content.ReadAsStreamAsync();
+                await using var dest = new FileStream(zipPath, FileMode.Create, FileAccess.Write, FileShare.None, 128 * 1024, useAsync: true);
 
-                if (total <= 0)
+                byte[] buffer = new byte[128 * 1024];
+                int read;
+                while ((read = await source.ReadAsync(buffer)) > 0)
                 {
-                    continue;
+                    await dest.WriteAsync(buffer.AsMemory(0, read));
+                    done += read;
+
+                    if (total <= 0)
+                    {
+                        continue;
+                    }
+
+                    long now = Stopwatch.GetTimestamp();
+                    if (now - lastReport >= Stopwatch.Frequency / 10)
+                    {
+                        lastReport = now;
+                        double seconds = Stopwatch.GetElapsedTime(started).TotalSeconds;
+                        double speed = seconds > 0.25 ? done / seconds : 0;
+                        Bar.IsIndeterminate = false;
+                        Bar.Value = Math.Clamp((double)done / total, 0, 1) * 100;
+                        ShowDownloadProgress(label, done, total, speed);
+                    }
                 }
 
-                long now = Stopwatch.GetTimestamp();
-                if (now - lastReport >= Stopwatch.Frequency / 10)
-                {
-                    lastReport = now;
-                    double seconds = Stopwatch.GetElapsedTime(started).TotalSeconds;
-                    double speed = seconds > 0.25 ? done / seconds : 0;
-                    Bar.IsIndeterminate = false;
-                    Bar.Value = Math.Clamp((double)done / total, 0, 1) * 100;
-                    ShowDownloadProgress(label, done, total, speed);
-                }
+                await dest.FlushAsync();
             }
 
             ShowState("Installing update…", "Unpacking files", indeterminate: true);
             Directory.CreateDirectory(stage);
             ZipFile.ExtractToDirectory(zipPath, stage);
 
-            foreach (string file in Directory.EnumerateFiles(stage, "*", SearchOption.AllDirectories))
-            {
-                string relative = Path.GetRelativePath(stage, file);
-                if (string.Equals(relative, "KryptLauncher.exe", StringComparison.OrdinalIgnoreCase))
-                {
-                    
-                    
-                    File.Copy(file, Path.Combine(appDir, "KryptLauncher.exe.new"), overwrite: true);
-                    continue;
+            string baseFolder = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "KryptLauncher");
+            Directory.CreateDirectory(baseFolder);
+            string scriptPath = Path.Combine(baseFolder, "apply-update.ps1");
+            string target = Path.TrimEndingDirectorySeparator(appDir);
+            File.WriteAllText(scriptPath, """
+                param([string]$Src, [string]$Dst, [int]$WaitPid)
+                $log = Join-Path (Split-Path -Parent $PSCommandPath) 'apply-update.log'
+                Remove-Item -LiteralPath $log -Force -ErrorAction SilentlyContinue
+                try {
+                    $deadline = (Get-Date).AddSeconds(90)
+                    while ((Get-Date) -lt $deadline -and (Get-Process -Id $WaitPid -ErrorAction SilentlyContinue)) {
+                        Start-Sleep -Milliseconds 250
+                    }
+                    while ((Get-Date) -lt $deadline -and (Get-Process -Name 'Krypt' -ErrorAction SilentlyContinue)) {
+                        Start-Sleep -Milliseconds 250
+                    }
+                    Start-Sleep -Milliseconds 800
+                    $err = ''
+                    for ($try = 0; $try -lt 12; $try++) {
+                        try {
+                            Copy-Item -Path (Join-Path $Src '*') -Destination $Dst -Recurse -Force -ErrorAction Stop
+                            $err = ''
+                            break
+                        } catch {
+                            $err = $_.Exception.Message
+                            Start-Sleep -Milliseconds 500
+                        }
+                    }
+                    if ($err) { throw $err }
+                    Remove-Item -LiteralPath $Src -Recurse -Force -ErrorAction SilentlyContinue
+                    $exe = Join-Path $Dst 'KryptLauncher.exe'
+                    if (-not (Test-Path -LiteralPath $exe)) { $exe = Join-Path $Dst 'Krypt.exe' }
+                    Start-Process -FilePath $exe -WorkingDirectory $Dst
+                } catch {
+                    "Update apply failed: " + $_.Exception.Message | Set-Content -LiteralPath $log
                 }
+                Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue
+                """);
 
-                string target = Path.Combine(appDir, relative);
-                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                File.Copy(file, target, overwrite: true);
-            }
-
-            TryReplaceSelf(appDir);
+            Process.Start(new ProcessStartInfo("powershell.exe",
+                $"-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{scriptPath}\" -Src \"{stage}\" -Dst \"{target}\" -WaitPid {Environment.ProcessId}")
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            });
         }
         finally
         {
             TryDeleteFile(zipPath);
-            TryDeleteDir(stage);
         }
     }
 
@@ -530,12 +572,6 @@ public sealed partial class MainWindow : Window
         catch
         {
         }
-    }
-
-    private static void TryReplaceSelf(string appDir)
-    {
-        
-        ApplyPendingSelf(appDir);
     }
 
     private static string FormatSpeed(double bytesPerSecond) =>
@@ -614,17 +650,5 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private static void TryDeleteDir(string path)
-    {
-        try
-        {
-            if (Directory.Exists(path))
-            {
-                Directory.Delete(path, recursive: true);
-            }
-        }
-        catch
-        {
-        }
-    }
+
 }

@@ -18,6 +18,7 @@ public sealed class FlagDef
     public required string Key { get; init; }
     public required string Name { get; init; }
     public required string Description { get; init; }
+    public required string Tip { get; init; }
     public required string Group { get; init; }
     public FlagKind Kind { get; init; }
     public int Min { get; init; }
@@ -58,6 +59,7 @@ public static class RobloxFlags
             Key = "DFIntDebugFRMQualityLevelOverride",
             Name = "Graphics quality level",
             Description = "Locks graphics quality to a fixed level. 0 turns the override off and lets the in-game Graphics Quality slider work. 1 is the lowest, 21 is the highest.",
+            Tip = "1 is the lowest and fastest. 21 is the highest and draws the farthest. Leave it out to use the in-game Graphics Quality slider.",
             Group = "Quality",
             Kind = FlagKind.Number,
             Min = 0,
@@ -69,6 +71,7 @@ public static class RobloxFlags
             Key = "FIntDebugForceMSAASamples",
             Name = "Anti-aliasing (MSAA)",
             Description = "Forces MSAA anti-aliasing samples. Higher values smooth edges more and cost more FPS. 0 or 1 turns it off. 8 can break viewport frames that show 3D models inside GUIs, so 4 is the safe max.",
+            Tip = "4x is the safe max. 8x smooths edges more but can hide 3D items shown inside menus.",
             Group = "Quality",
             Kind = FlagKind.Choice,
             Allowed = new[] { 0, 1, 2, 4, 8 },
@@ -80,6 +83,7 @@ public static class RobloxFlags
             Key = "DFFlagTextureQualityOverrideEnabled",
             Name = "Override texture quality",
             Description = "Turns on the texture quality setting below. Off keeps the game's own texture setting.",
+            Tip = "Turn this on together with Texture quality. On its own it changes nothing.",
             Group = "Textures",
             Kind = FlagKind.Toggle,
             Sample = "True",
@@ -89,6 +93,7 @@ public static class RobloxFlags
             Key = "DFIntTextureQualityOverride",
             Name = "Texture quality",
             Description = "Sets texture quality when the override above is on. 0 is the lowest. 3 is the max, uses the most graphics memory, and can crash cards with 4 GB or less.",
+            Tip = "0 is the lowest and blurriest. Pick 0 or 1 on 4 GB cards, and 3 only on 8 GB or more.",
             Group = "Textures",
             Kind = FlagKind.Choice,
             Allowed = new[] { 0, 1, 2, 3 },
@@ -100,6 +105,7 @@ public static class RobloxFlags
             Key = "DFIntCSGLevelOfDetailSwitchingDistance",
             Name = "Mesh detail distance",
             Description = "How far detailed union and mesh models stay detailed. Lower values swap to simpler shapes sooner for more FPS.",
+            Tip = "Lower is faster and shows simple shapes sooner. 0 is best for FPS, 10000 keeps detail the farthest.",
             Group = "Mesh detail",
             Kind = FlagKind.Number,
             Min = 0,
@@ -111,6 +117,7 @@ public static class RobloxFlags
             Key = "DFIntCSGLevelOfDetailSwitchingDistanceL12",
             Name = "Mesh detail distance L12",
             Description = "Detail switch distance for the first mesh detail step. Lower values mean simpler models sooner.",
+            Tip = "Keep all four detail distances the same unless you want to tune each step.",
             Group = "Mesh detail",
             Kind = FlagKind.Number,
             Min = 0,
@@ -122,6 +129,7 @@ public static class RobloxFlags
             Key = "DFIntCSGLevelOfDetailSwitchingDistanceL23",
             Name = "Mesh detail distance L23",
             Description = "Detail switch distance for the second mesh detail step. Lower values mean simpler models sooner.",
+            Tip = "Keep all four detail distances the same unless you want to tune each step.",
             Group = "Mesh detail",
             Kind = FlagKind.Number,
             Min = 0,
@@ -133,6 +141,7 @@ public static class RobloxFlags
             Key = "DFIntCSGLevelOfDetailSwitchingDistanceL34",
             Name = "Mesh detail distance L34",
             Description = "Detail switch distance for the third mesh detail step. Lower values mean simpler models sooner.",
+            Tip = "Keep all four detail distances the same unless you want to tune each step.",
             Group = "Mesh detail",
             Kind = FlagKind.Number,
             Min = 0,
@@ -144,6 +153,7 @@ public static class RobloxFlags
             Key = "FIntFRMMinGrassDistance",
             Name = "Grass start distance",
             Description = "Distance in studs where terrain grass starts to show.",
+            Tip = "Keep it at 0 so grass starts right at your character.",
             Group = "Grass",
             Kind = FlagKind.Number,
             Min = 0,
@@ -155,6 +165,7 @@ public static class RobloxFlags
             Key = "FIntFRMMaxGrassDistance",
             Name = "Grass end distance",
             Description = "Distance in studs where terrain grass stops. 0 turns grass off. Cannot be lower than the grass start distance.",
+            Tip = "0 turns grass off completely. 1000 draws it the farthest.",
             Group = "Grass",
             Kind = FlagKind.Number,
             Min = 0,
@@ -166,6 +177,7 @@ public static class RobloxFlags
             Key = "FIntGrassMovementReducedMotionFactor",
             Name = "Grass movement",
             Description = "How much terrain grass sways. 0 stops grass movement, 100 keeps the full movement.",
+            Tip = "0 stops grass swaying. 100 keeps full sway. 50 is a good middle.",
             Group = "Grass",
             Kind = FlagKind.Number,
             Min = 0,
@@ -177,6 +189,7 @@ public static class RobloxFlags
             Key = "FFlagDebugSkyGray",
             Name = "Gray sky",
             Description = "Replaces the sky with flat gray and removes stars. Saves GPU time on sky effects.",
+            Tip = "Flat gray removes sky textures and stars, which helps low-end PCs. Set it to False or leave it out for a normal sky.",
             Group = "Sky and lighting",
             Kind = FlagKind.Toggle,
             Sample = "True",
@@ -186,6 +199,7 @@ public static class RobloxFlags
             Key = "DFFlagDebugPauseVoxelizer",
             Name = "Pause voxelizer",
             Description = "Stops voxel lighting updates. Can save CPU time on weak PCs, and can break shadows in older lighting modes.",
+            Tip = "Good on weak CPUs. It can break shadows on older lighting modes, so test a few games.",
             Group = "Sky and lighting",
             Kind = FlagKind.Toggle,
             Sample = "True",
@@ -195,6 +209,7 @@ public static class RobloxFlags
             Key = "FFlagHandleAltEnterFullscreenManually",
             Name = "Manual Alt+Enter fullscreen",
             Description = "Lets Roblox handle Alt+Enter fullscreen instead of Windows. Leave it alone if Alt+Enter already works for you.",
+            Tip = "Turn it on only if Alt+Enter does nothing in Roblox.",
             Group = "Display",
             Kind = FlagKind.Toggle,
             Sample = "True",
@@ -204,6 +219,7 @@ public static class RobloxFlags
             Key = "DFFlagDisableDPIScale",
             Name = "Disable DPI scaling",
             Description = "Ignores Windows display scaling so Roblox draws at native pixels. Can make the UI smaller on scaled displays.",
+            Tip = "On a scaled laptop screen this makes Roblox sharper but smaller. Leave it off at 100% scaling.",
             Group = "Display",
             Kind = FlagKind.Toggle,
             Sample = "True",
@@ -213,6 +229,7 @@ public static class RobloxFlags
             Key = "FFlagDebugGraphicsPreferD3D11",
             Name = "Prefer Direct3D 11",
             Description = "Tries to use Direct3D 11, the Windows default. Pick at most one render API flag.",
+            Tip = "The safe pick on Windows. Pick at most one render API flag.",
             Group = "Render API",
             Kind = FlagKind.Toggle,
             Sample = "True",
@@ -222,6 +239,7 @@ public static class RobloxFlags
             Key = "FFlagDebugGraphicsPreferVulkan",
             Name = "Prefer Vulkan",
             Description = "Tries to use Vulkan. Pick at most one render API flag. Can cause a black screen on some drivers.",
+            Tip = "Pick at most one. If you get a black screen, remove this flag.",
             Group = "Render API",
             Kind = FlagKind.Toggle,
             Sample = "True",
@@ -231,6 +249,7 @@ public static class RobloxFlags
             Key = "FFlagDebugGraphicsPreferOpenGL",
             Name = "Prefer OpenGL",
             Description = "Tries to use OpenGL. Pick at most one render API flag. Can cause a black screen on some drivers.",
+            Tip = "Pick at most one. If you get a black screen, remove this flag.",
             Group = "Render API",
             Kind = FlagKind.Toggle,
             Sample = "True",
@@ -270,6 +289,25 @@ public static class RobloxFlags
             ["FIntGrassMovementReducedMotionFactor"] = "0",
             ["FFlagDebugSkyGray"] = "True",
             ["DFFlagDebugPauseVoxelizer"] = "True",
+            ["DFFlagDisableDPIScale"] = "True",
+            ["FFlagDebugGraphicsPreferD3D11"] = "True",
+        };
+
+    public static readonly IReadOnlyDictionary<string, string> BalancedPreset =
+        new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["DFIntDebugFRMQualityLevelOverride"] = "10",
+            ["FIntDebugForceMSAASamples"] = "2",
+            ["DFFlagTextureQualityOverrideEnabled"] = "True",
+            ["DFIntTextureQualityOverride"] = "2",
+            ["DFIntCSGLevelOfDetailSwitchingDistance"] = "2000",
+            ["DFIntCSGLevelOfDetailSwitchingDistanceL12"] = "2000",
+            ["DFIntCSGLevelOfDetailSwitchingDistanceL23"] = "2000",
+            ["DFIntCSGLevelOfDetailSwitchingDistanceL34"] = "2000",
+            ["FIntFRMMinGrassDistance"] = "0",
+            ["FIntFRMMaxGrassDistance"] = "500",
+            ["FIntGrassMovementReducedMotionFactor"] = "50",
+            ["FFlagHandleAltEnterFullscreenManually"] = "True",
         };
 
     public static readonly IReadOnlyDictionary<string, string> GloriousPreset =
@@ -288,9 +326,32 @@ public static class RobloxFlags
             ["FIntGrassMovementReducedMotionFactor"] = "100",
             ["FFlagDebugSkyGray"] = "False",
             ["FFlagHandleAltEnterFullscreenManually"] = "True",
+            ["DFFlagDisableDPIScale"] = "True",
         };
 
-    public static IReadOnlyList<string> TargetPaths()
+    public static string PresetSummary(string key)
+    {
+        var parts = new List<string>();
+
+        if (PotatoPreset.TryGetValue(key, out string? potato))
+        {
+            parts.Add($"Potato {potato}");
+        }
+
+        if (BalancedPreset.TryGetValue(key, out string? balanced))
+        {
+            parts.Add($"Balanced {balanced}");
+        }
+
+        if (GloriousPreset.TryGetValue(key, out string? glorious))
+        {
+            parts.Add($"Glorious {glorious}");
+        }
+
+        return parts.Count == 0 ? "Not used by a preset." : "Preset values: " + string.Join(", ", parts) + ".";
+    }
+
+public static IReadOnlyList<string> TargetPaths()
     {
         var paths = new List<string>();
 
@@ -756,6 +817,37 @@ public static class RobloxFlags
         }
 
         return (true, written, null);
+    }
+
+    public static (bool Ok, int Removed, string? Error) ResetInstalls()
+    {
+        IReadOnlyList<string> paths = TargetPaths();
+        int removed = 0;
+        var failed = new List<string>();
+
+        foreach (string path in paths)
+        {
+            try
+            {
+                if (File.Exists(path))
+                {
+                    File.Delete(path);
+                    removed++;
+                }
+            }
+            catch (Exception ex)
+            {
+                string version = Path.GetFileName(Path.GetDirectoryName(Path.GetDirectoryName(path))) ?? "Roblox";
+                failed.Add($"{version}: {ex.Message}");
+            }
+        }
+
+        if (failed.Count > 0)
+        {
+            return (false, removed, string.Join("; ", failed));
+        }
+
+        return (true, removed, null);
     }
 
     public static string? ApplyForLaunch(RobloxInstall install, string? savedJson)

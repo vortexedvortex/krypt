@@ -674,6 +674,41 @@ public sealed partial class FlagsPage : Page, IAnchorHost
         SetEditorStatus("Cleared in the editor. Press Save and apply to use Roblox defaults.", StatusKind.Warning);
     }
 
+    private async void Reset_Click(object sender, RoutedEventArgs e)
+    {
+        AppState state = AppState.Current;
+        (bool ok, int removed, string? error) = RobloxFlags.ResetInstalls();
+
+        state.Settings.FlagsJson = "";
+        state.Save();
+
+        _graphicsValues.Clear();
+        _graphicsExtras = null;
+        ApplyGraphicsControls();
+        await SetEditorTextAsync("{}\n");
+        await Task.Delay(350);
+
+        if (!ok)
+        {
+            string failure = $"Reset in Krypt, but removing the Roblox config failed: {error}";
+            SetEditorStatus(failure, StatusKind.Error);
+            SetGraphicsStatus(failure, StatusKind.Error);
+            state.Report("Fast flags reset, but Roblox files could not be removed.", true);
+            return;
+        }
+
+        string message = removed switch
+        {
+            0 => "Flags reset. Roblox uses its own settings again.",
+            1 => "Flags reset and removed from 1 Roblox version. Roblox uses its own settings again.",
+            _ => $"Flags reset and removed from {removed} Roblox versions. Roblox uses its own settings again.",
+        };
+
+        SetEditorStatus(message, StatusKind.Ok);
+        SetGraphicsStatus(message, StatusKind.Ok);
+        state.Report("Fast flags reset to defaults.");
+    }
+
     private async void RemoveIgnored_Click(object sender, RoutedEventArgs e)
     {
         string text = await GetEditorTextAsync();
@@ -798,6 +833,20 @@ public sealed partial class FlagsPage : Page, IAnchorHost
             Foreground = secondary,
             TextWrapping = TextWrapping.Wrap,
         });
+        text.Children.Add(new TextBlock
+        {
+            Text = "Tip: " + def.Tip,
+            FontSize = 12,
+            Foreground = secondary,
+            TextWrapping = TextWrapping.Wrap,
+        });
+        text.Children.Add(new TextBlock
+        {
+            Text = RobloxFlags.PresetSummary(def.Key),
+            FontSize = 12,
+            Foreground = secondary,
+            TextWrapping = TextWrapping.Wrap,
+        });
 
         var add = new Button
         {
@@ -885,31 +934,43 @@ public sealed partial class FlagsPage : Page, IAnchorHost
 
     private FrameworkElement BuildPresetCards()
     {
-        var grid = new Grid { ColumnSpacing = 12 };
+        var grid = new Grid { ColumnSpacing = 10 };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
         Border potato = BuildPresetCard(
             "Potato preset",
-            "For low-end PCs and laptops. Squeezes out the most FPS Roblox allows.",
-            "Sets graphics to 1, anti-aliasing to 1x, textures to the lowest, mesh detail to simple shapes, and turns grass and grass movement off, sky flat gray, and voxel updates paused.",
+            "Bare bones Roblox for weak PCs and laptops. Squeezes out the most FPS Roblox allows.",
+            "Lowest quality, lowest textures, anti-aliasing off, simple shapes up close, no grass, flat gray sky, voxel updates paused, Direct3D 11 and DPI scaling off.",
             null,
             "Use potato preset",
             RobloxFlags.PotatoPreset,
             "Potato");
 
+        Border balanced = BuildPresetCard(
+            "Balanced preset",
+            "A middle ground for mid-range PCs and laptops.",
+            "Quality 10, medium textures, 2x anti-aliasing, shorter detail distances, grass out to 500 studs with half movement, and Alt+Enter fullscreen.",
+            null,
+            "Use balanced preset",
+            RobloxFlags.BalancedPreset,
+            "Balanced");
+
         Border glorious = BuildPresetCard(
             "Glorious preset",
             "Makes Roblox look as good as the allowlist lets it.",
-            "Sets graphics to 21, anti-aliasing to 4x, textures to max, mesh detail far out, grass to 1000 studs with full movement, and a normal sky.",
+            "Quality 21, max textures, 4x anti-aliasing, full detail distances, grass out to 1000 studs with full movement, native pixel UI and Alt+Enter fullscreen.",
             "Needs 8 GB of graphics memory or more. Texture quality 3 can crash cards with 4 GB or less.",
             "Use glorious preset",
             RobloxFlags.GloriousPreset,
             "Glorious");
 
         Grid.SetColumn(potato, 0);
-        Grid.SetColumn(glorious, 1);
+        Grid.SetColumn(balanced, 1);
+        Grid.SetColumn(glorious, 2);
         grid.Children.Add(potato);
+        grid.Children.Add(balanced);
         grid.Children.Add(glorious);
         return grid;
     }

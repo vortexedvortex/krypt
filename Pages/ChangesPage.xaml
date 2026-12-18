@@ -18,6 +18,80 @@
             <controls:HeroHeader Title="Changes"
                                  Subtitle="Release notes." />
 
+            <TextBlock Style="{StaticResource SectionHeader}" Text="1.1.2c" Margin="0,0,0,8" />
+
+            <Border Style="{StaticResource CardGroup}">
+                <StackPanel Padding="16,14,16,16" Spacing="5">
+                    <Grid Margin="0,0,0,6">
+                        <TextBlock TextWrapping="Wrap" Text="Updater and FFlags"
+                                   FontSize="13"
+                                   FontWeight="SemiBold"
+                                   Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                        <TextBlock TextWrapping="Wrap" Text="Dec 18"
+                                   HorizontalAlignment="Right"
+                                   FontSize="12"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </Grid>
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="•" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="•" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="FFlags: new Reset flags button deletes the config so Roblox uses its own settings again." />
+                    </Grid>
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="•" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="FFlags: Potato preset now turns on every low-end flag, including Direct3D 11 and DPI scaling off." />
+                    </Grid>
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="•" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="FFlags: new Balanced preset, and Glorious preset now uses every quality flag." />
+                    </Grid>
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="•" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="FFlags: Docs now show values, tips and preset values for every allowlisted flag." />
+                    </Grid>
+                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="Updater: fixed the bootstrapper failing to unpack and install updates." />
+                    </Grid>
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="•" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="Updater: fixed in-app installs not replacing files and reopening Krypt." />
+                    </Grid>
+
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="•" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="Updater: errors now stay on screen long enough to read and report what failed." />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
             <TextBlock Style="{StaticResource SectionHeader}" Text="1.1.2a" Margin="0,0,0,8" />
 
             <Border Style="{StaticResource CardGroup}">
@@ -253,56 +327,6 @@
                         </Grid.ColumnDefinitions>
                         <TextBlock Text="•" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="RDD: removed the Use local proxy switch. Connection help is one row now." />
-                    </Grid>
-                </StackPanel>
-            </Border>
-
-            <TextBlock Style="{StaticResource SectionHeader}" Text="1.1.1" Margin="0,28,0,8" />
-
-            <Border Style="{StaticResource CardGroup}">
-                <StackPanel Padding="16,14,16,16" Spacing="5">
-                    <Grid Margin="0,0,0,6">
-                        <TextBlock TextWrapping="Wrap" Text="Multi instance"
-                                   FontSize="13"
-                                   FontWeight="SemiBold"
-                                   Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
-                        <TextBlock TextWrapping="Wrap" Text="Dec 16"
-                                   HorizontalAlignment="Right"
-                                   FontSize="12"
-                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                    </Grid>
-
-                    <Grid ColumnSpacing="8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="•" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="Multi instance fixed: Krypt holds Roblox's single-instance lock while it runs, so clients no longer replace each other. No admin rights needed." />
-                    </Grid>
-                    <Grid ColumnSpacing="8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="•" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="Hero: corners squared off so they line up with the video edge." />
-                    </Grid>
-                    <Grid ColumnSpacing="8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="•" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="Removed the font experiment. Back on the default font, larger text sizes kept." />
-                    </Grid>
-                    <Grid ColumnSpacing="8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="•" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="Latest Real version card: fixed the double comma between the date and the install state." />
                     </Grid>
                 </StackPanel>
             </Border>

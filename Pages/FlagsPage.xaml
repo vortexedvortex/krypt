@@ -42,6 +42,7 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
                 <AutoSuggestBox x:Name="AutofillBox"
@@ -55,7 +56,11 @@
                                 QuerySubmitted="Autofill_QuerySubmitted" />
                 <Button Grid.Column="1" Content="Format" Click="Format_Click" />
                 <Button Grid.Column="2" Content="Clear" Click="Clear_Click" />
-                <Button Grid.Column="3"
+                <Button x:Name="ResetEditorBtn"
+                        Grid.Column="3"
+                        Content="Reset flags"
+                        Click="Reset_Click" />
+                <Button Grid.Column="4"
                         Content="Save and apply"
                         Style="{StaticResource AccentButtonStyle}"
                         Click="Save_Click" />
@@ -116,9 +121,10 @@
             </Grid.RowDefinitions>
 
             <Border Grid.Row="0" Style="{StaticResource CardGroup}">
-                <Grid Padding="16,10,12,10" ColumnSpacing="12">
+                <Grid Padding="16,10,12,10" ColumnSpacing="8">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
 
@@ -133,6 +139,10 @@
                                    Text="Change a control or load a preset, then press Save and apply." />
                     </StackPanel>
                     <Button Grid.Column="1"
+                            Content="Reset flags"
+                            VerticalAlignment="Center"
+                            Click="Reset_Click" />
+                    <Button Grid.Column="2"
                             Content="Save and apply"
                             VerticalAlignment="Center"
                             Style="{StaticResource AccentButtonStyle}"
