@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Text.Json;
@@ -23,19 +24,32 @@ public sealed class FlagDef
     public int Max { get; init; } = int.MaxValue;
     public int[]? Allowed { get; init; }
     public string[]? Labels { get; init; }
+    public required string Sample { get; init; }
+
+    public override string ToString() => $"{Name} ({Key})";
 }
 
-/// <summary>
-/// Writes Roblox client fast flags (ClientAppSettings.json) using only the keys
-/// on Roblox's September 29 2025 allowlist. Unlisted keys are ignored by the
-/// client, so the editor only exposes allowlisted ones. Values are written as
-/// JSON strings, UTF-8 without BOM, to the shared ClientSettings folder and to
-/// every installed version's ClientSettings folder. Keys the editor does not
-/// manage are left untouched.
-/// </summary>
+public sealed class FlagAnalysis
+{
+    public bool Ok { get; set; }
+    public string? Error { get; set; }
+    public Dictionary<string, string> Values { get; } = new(StringComparer.Ordinal);
+    public List<string> UnknownKeys { get; } = new();
+    public List<string> Invalid { get; } = new();
+    public JsonObject Extras { get; } = new();
+}
+
+public sealed class FlagCheck
+{
+    public bool Valid { get; init; }
+    public string? Error { get; init; }
+    public string? Warning { get; init; }
+    public required FlagAnalysis Analysis { get; init; }
+}
+
 public static class RobloxFlags
 {
-    public const string DocsAllowlistDate = "September 29, 2025";
+    public const string AllowlistUpdated = "December 2026";
 
     public static readonly IReadOnlyList<FlagDef> Catalog = new FlagDef[]
     {
@@ -43,165 +57,183 @@ public static class RobloxFlags
         {
             Key = "DFIntDebugFRMQualityLevelOverride",
             Name = "Graphics quality level",
-            Description = "Forces the in-game graphics quality level, 0 (lowest) to 21 (highest).",
-            Group = "Rendering",
+            Description = "Locks graphics quality to a fixed level. 0 turns the override off and lets the in-game Graphics Quality slider work. 1 is the lowest, 21 is the highest.",
+            Group = "Quality",
             Kind = FlagKind.Number,
             Min = 0,
             Max = 21,
+            Sample = "4",
+        },
+        new()
+        {
+            Key = "FIntDebugForceMSAASamples",
+            Name = "Anti-aliasing (MSAA)",
+            Description = "Forces MSAA anti-aliasing samples. Higher values smooth edges more and cost more FPS. 0 or 1 turns it off. 8 can break viewport frames that show 3D models inside GUIs, so 4 is the safe max.",
+            Group = "Quality",
+            Kind = FlagKind.Choice,
+            Allowed = new[] { 0, 1, 2, 4, 8 },
+            Labels = new[] { "0 (off)", "1x (off)", "2x", "4x", "8x (can break viewports)" },
+            Sample = "4",
         },
         new()
         {
             Key = "DFFlagTextureQualityOverrideEnabled",
             Name = "Override texture quality",
-            Description = "Lets the texture quality value below take effect.",
-            Group = "Rendering",
+            Description = "Turns on the texture quality setting below. Off keeps the game's own texture setting.",
+            Group = "Textures",
             Kind = FlagKind.Toggle,
+            Sample = "True",
         },
         new()
         {
             Key = "DFIntTextureQualityOverride",
             Name = "Texture quality",
-            Description = "Forces the texture quality level. Level 3 can crash GPUs with 4 GB VRAM or less.",
-            Group = "Rendering",
+            Description = "Sets texture quality when the override above is on. 0 is the lowest. 3 is the max, uses the most graphics memory, and can crash cards with 4 GB or less.",
+            Group = "Textures",
             Kind = FlagKind.Choice,
             Allowed = new[] { 0, 1, 2, 3 },
-            Labels = new[] { "0 - Automatic", "1 - Low", "2 - Medium", "3 - High (4 GB VRAM risk)" },
+            Labels = new[] { "0 - Lowest", "1 - Low", "2 - Medium", "3 - Max" },
+            Sample = "1",
         },
         new()
         {
-            Key = "FIntDebugForceMSAASamples",
-            Name = "Anti-aliasing samples",
-            Description = "Forces MSAA. Higher values look smoother and cost FPS.",
-            Group = "Rendering",
-            Kind = FlagKind.Choice,
-            Allowed = new[] { 1, 2, 4, 8 },
-            Labels = new[] { "1 sample", "2 samples", "4 samples", "8 samples" },
+            Key = "DFIntCSGLevelOfDetailSwitchingDistance",
+            Name = "Mesh detail distance",
+            Description = "How far detailed union and mesh models stay detailed. Lower values swap to simpler shapes sooner for more FPS.",
+            Group = "Mesh detail",
+            Kind = FlagKind.Number,
+            Min = 0,
+            Max = 10000,
+            Sample = "100",
         },
         new()
         {
-            Key = "FFlagHandleAltEnterFullscreenManually",
-            Name = "Manual Alt+Enter fullscreen",
-            Description = "Toggles fullscreen with Alt+Enter instead of automatic fullscreen detection.",
-            Group = "Display",
-            Kind = FlagKind.Toggle,
+            Key = "DFIntCSGLevelOfDetailSwitchingDistanceL12",
+            Name = "Mesh detail distance L12",
+            Description = "Detail switch distance for the first mesh detail step. Lower values mean simpler models sooner.",
+            Group = "Mesh detail",
+            Kind = FlagKind.Number,
+            Min = 0,
+            Max = 10000,
+            Sample = "100",
         },
         new()
         {
-            Key = "DFFlagDisableDPIScale",
-            Name = "Disable DPI scaling",
-            Description = "Ignores Windows display scaling; the Roblox UI renders at native size.",
-            Group = "Display",
-            Kind = FlagKind.Toggle,
+            Key = "DFIntCSGLevelOfDetailSwitchingDistanceL23",
+            Name = "Mesh detail distance L23",
+            Description = "Detail switch distance for the second mesh detail step. Lower values mean simpler models sooner.",
+            Group = "Mesh detail",
+            Kind = FlagKind.Number,
+            Min = 0,
+            Max = 10000,
+            Sample = "100",
         },
         new()
         {
-            Key = "FFlagDebugGraphicsPreferD3D11",
-            Name = "Prefer Direct3D 11",
-            Description = "Render with Direct3D 11. Use only one render API at a time.",
-            Group = "Render API",
-            Kind = FlagKind.Toggle,
-        },
-        new()
-        {
-            Key = "FFlagDebugGraphicsPreferVulkan",
-            Name = "Prefer Vulkan",
-            Description = "Render with Vulkan. Use only one render API at a time.",
-            Group = "Render API",
-            Kind = FlagKind.Toggle,
-        },
-        new()
-        {
-            Key = "FFlagDebugGraphicsPreferOpenGL",
-            Name = "Prefer OpenGL",
-            Description = "Render with OpenGL. Use only one render API at a time.",
-            Group = "Render API",
-            Kind = FlagKind.Toggle,
-        },
-        new()
-        {
-            Key = "FFlagDebugSkyGray",
-            Name = "Gray sky",
-            Description = "Replaces the sky with plain gray. Recommended if the usual sky costs FPS for you.",
-            Group = "Effects",
-            Kind = FlagKind.Toggle,
-        },
-        new()
-        {
-            Key = "DFFlagDebugPauseVoxelizer",
-            Name = "Pause voxelizer",
-            Description = "Stops voxel building for the scene. Experimental; may help on weak CPUs.",
-            Group = "Effects",
-            Kind = FlagKind.Toggle,
+            Key = "DFIntCSGLevelOfDetailSwitchingDistanceL34",
+            Name = "Mesh detail distance L34",
+            Description = "Detail switch distance for the third mesh detail step. Lower values mean simpler models sooner.",
+            Group = "Mesh detail",
+            Kind = FlagKind.Number,
+            Min = 0,
+            Max = 10000,
+            Sample = "100",
         },
         new()
         {
             Key = "FIntFRMMinGrassDistance",
             Name = "Grass start distance",
-            Description = "Distance where grass starts rendering, 0 to 1000.",
+            Description = "Distance in studs where terrain grass starts to show.",
             Group = "Grass",
             Kind = FlagKind.Number,
             Min = 0,
             Max = 1000,
+            Sample = "0",
         },
         new()
         {
             Key = "FIntFRMMaxGrassDistance",
             Name = "Grass end distance",
-            Description = "Distance where grass stops rendering, 0 to 1000. Cannot be lower than the start distance.",
+            Description = "Distance in studs where terrain grass stops. 0 turns grass off. Cannot be lower than the grass start distance.",
             Group = "Grass",
             Kind = FlagKind.Number,
             Min = 0,
             Max = 1000,
+            Sample = "200",
         },
         new()
         {
             Key = "FIntGrassMovementReducedMotionFactor",
             Name = "Grass movement",
-            Description = "100 keeps full grass movement, 0 turns it off.",
+            Description = "How much terrain grass sways. 0 stops grass movement, 100 keeps the full movement.",
             Group = "Grass",
             Kind = FlagKind.Number,
             Min = 0,
             Max = 100,
+            Sample = "0",
         },
         new()
         {
-            Key = "DFIntCSGLevelOfDetailSwitchingDistance",
-            Name = "CSG detail distance",
-            Description = "Default distance where CSG (union/negate) parts switch to a simpler mesh. Higher keeps detail longer.",
-            Group = "CSG detail",
-            Kind = FlagKind.Number,
-            Min = 0,
-            Max = 10000,
+            Key = "FFlagDebugSkyGray",
+            Name = "Gray sky",
+            Description = "Replaces the sky with flat gray and removes stars. Saves GPU time on sky effects.",
+            Group = "Sky and lighting",
+            Kind = FlagKind.Toggle,
+            Sample = "True",
         },
         new()
         {
-            Key = "DFIntCSGLevelOfDetailSwitchingDistanceL12",
-            Name = "CSG detail distance L1 to L2",
-            Description = "Switching distance between CSG detail level 1 and 2, 0 to 10000.",
-            Group = "CSG detail",
-            Kind = FlagKind.Number,
-            Min = 0,
-            Max = 10000,
+            Key = "DFFlagDebugPauseVoxelizer",
+            Name = "Pause voxelizer",
+            Description = "Stops voxel lighting updates. Can save CPU time on weak PCs, and can break shadows in older lighting modes.",
+            Group = "Sky and lighting",
+            Kind = FlagKind.Toggle,
+            Sample = "True",
         },
         new()
         {
-            Key = "DFIntCSGLevelOfDetailSwitchingDistanceL23",
-            Name = "CSG detail distance L2 to L3",
-            Description = "Switching distance between CSG detail level 2 and 3, 0 to 10000.",
-            Group = "CSG detail",
-            Kind = FlagKind.Number,
-            Min = 0,
-            Max = 10000,
+            Key = "FFlagHandleAltEnterFullscreenManually",
+            Name = "Manual Alt+Enter fullscreen",
+            Description = "Lets Roblox handle Alt+Enter fullscreen instead of Windows. Leave it alone if Alt+Enter already works for you.",
+            Group = "Display",
+            Kind = FlagKind.Toggle,
+            Sample = "True",
         },
         new()
         {
-            Key = "DFIntCSGLevelOfDetailSwitchingDistanceL34",
-            Name = "CSG detail distance L3 to L4",
-            Description = "Switching distance between CSG detail level 3 and 4, 0 to 10000.",
-            Group = "CSG detail",
-            Kind = FlagKind.Number,
-            Min = 0,
-            Max = 10000,
+            Key = "DFFlagDisableDPIScale",
+            Name = "Disable DPI scaling",
+            Description = "Ignores Windows display scaling so Roblox draws at native pixels. Can make the UI smaller on scaled displays.",
+            Group = "Display",
+            Kind = FlagKind.Toggle,
+            Sample = "True",
+        },
+        new()
+        {
+            Key = "FFlagDebugGraphicsPreferD3D11",
+            Name = "Prefer Direct3D 11",
+            Description = "Tries to use Direct3D 11, the Windows default. Pick at most one render API flag.",
+            Group = "Render API",
+            Kind = FlagKind.Toggle,
+            Sample = "True",
+        },
+        new()
+        {
+            Key = "FFlagDebugGraphicsPreferVulkan",
+            Name = "Prefer Vulkan",
+            Description = "Tries to use Vulkan. Pick at most one render API flag. Can cause a black screen on some drivers.",
+            Group = "Render API",
+            Kind = FlagKind.Toggle,
+            Sample = "True",
+        },
+        new()
+        {
+            Key = "FFlagDebugGraphicsPreferOpenGL",
+            Name = "Prefer OpenGL",
+            Description = "Tries to use OpenGL. Pick at most one render API flag. Can cause a black screen on some drivers.",
+            Group = "Render API",
+            Kind = FlagKind.Toggle,
+            Sample = "True",
         },
     };
 
@@ -212,14 +244,55 @@ public static class RobloxFlags
         "FFlagDebugGraphicsPreferOpenGL",
     };
 
-    private static string LocalRoblox =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Roblox");
+    private static readonly Dictionary<string, FlagDef> ByKey =
+        Catalog.ToDictionary(def => def.Key, StringComparer.Ordinal);
 
-    public static string GlobalPath => Path.Combine(LocalRoblox, "ClientSettings", "ClientAppSettings.json");
+    private static readonly UTF8Encoding Utf8NoBom = new(false);
+
+    private static readonly JsonSerializerOptions PrettyOptions = new()
+    {
+        WriteIndented = true,
+    };
+
+    public static readonly IReadOnlyDictionary<string, string> PotatoPreset =
+        new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["DFIntDebugFRMQualityLevelOverride"] = "1",
+            ["FIntDebugForceMSAASamples"] = "1",
+            ["DFFlagTextureQualityOverrideEnabled"] = "True",
+            ["DFIntTextureQualityOverride"] = "0",
+            ["DFIntCSGLevelOfDetailSwitchingDistance"] = "0",
+            ["DFIntCSGLevelOfDetailSwitchingDistanceL12"] = "0",
+            ["DFIntCSGLevelOfDetailSwitchingDistanceL23"] = "0",
+            ["DFIntCSGLevelOfDetailSwitchingDistanceL34"] = "0",
+            ["FIntFRMMinGrassDistance"] = "0",
+            ["FIntFRMMaxGrassDistance"] = "0",
+            ["FIntGrassMovementReducedMotionFactor"] = "0",
+            ["FFlagDebugSkyGray"] = "True",
+            ["DFFlagDebugPauseVoxelizer"] = "True",
+        };
+
+    public static readonly IReadOnlyDictionary<string, string> GloriousPreset =
+        new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["DFIntDebugFRMQualityLevelOverride"] = "21",
+            ["FIntDebugForceMSAASamples"] = "4",
+            ["DFFlagTextureQualityOverrideEnabled"] = "True",
+            ["DFIntTextureQualityOverride"] = "3",
+            ["DFIntCSGLevelOfDetailSwitchingDistance"] = "10000",
+            ["DFIntCSGLevelOfDetailSwitchingDistanceL12"] = "10000",
+            ["DFIntCSGLevelOfDetailSwitchingDistanceL23"] = "10000",
+            ["DFIntCSGLevelOfDetailSwitchingDistanceL34"] = "10000",
+            ["FIntFRMMinGrassDistance"] = "0",
+            ["FIntFRMMaxGrassDistance"] = "1000",
+            ["FIntGrassMovementReducedMotionFactor"] = "100",
+            ["FFlagDebugSkyGray"] = "False",
+            ["FFlagHandleAltEnterFullscreenManually"] = "True",
+        };
 
     public static IReadOnlyList<string> TargetPaths()
     {
-        var paths = new List<string> { GlobalPath };
+        var paths = new List<string>();
 
         foreach (RobloxInstall install in RobloxFinder.Find())
         {
@@ -233,105 +306,429 @@ public static class RobloxFlags
         return paths;
     }
 
-    public static Dictionary<string, string> Load()
+    public static string LoadInitial(string? saved)
     {
-        List<string> paths = TargetPaths().ToList();
-
-        foreach (string path in paths)
+        if (!string.IsNullOrWhiteSpace(saved))
         {
-            Dictionary<string, string>? values = ReadFile(path);
-            if (values != null)
+            FlagAnalysis savedAnalysis = Analyze(saved);
+            if (savedAnalysis.Ok)
             {
-                return values;
+                return Pretty(saved) ?? "{}\n";
             }
         }
 
-        return new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (string path in TargetPaths())
+        {
+            if (!File.Exists(path))
+            {
+                continue;
+            }
+
+            try
+            {
+                string text = File.ReadAllText(path);
+                if (Analyze(text).Ok)
+                {
+                    return Pretty(text) ?? "{}\n";
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        return "{}\n";
     }
 
-    public static Dictionary<string, string> Preset()
+    public static FlagAnalysis Analyze(string? text)
     {
-        return new Dictionary<string, string>(StringComparer.Ordinal)
+        var analysis = new FlagAnalysis();
+
+        if (string.IsNullOrWhiteSpace(text))
         {
-            ["DFIntDebugFRMQualityLevelOverride"] = "4",
-            ["FIntFRMMinGrassDistance"] = "100",
-            ["FIntFRMMaxGrassDistance"] = "200",
-            ["FIntGrassMovementReducedMotionFactor"] = "0",
+            analysis.Error = "The editor is empty. Use { } for no flags.";
+            return analysis;
+        }
+
+        JsonNode? parsed;
+
+        try
+        {
+            parsed = JsonNode.Parse(
+                text,
+                nodeOptions: null,
+                documentOptions: new JsonDocumentOptions
+                {
+                    AllowTrailingCommas = false,
+                    CommentHandling = JsonCommentHandling.Disallow,
+                });
+        }
+        catch (JsonException ex)
+        {
+            long line = (ex.LineNumber ?? 0) + 1;
+            long column = (ex.BytePositionInLine ?? 0) + 1;
+            analysis.Error = $"Invalid JSON at line {line}, column {column}. Check for a missing comma, quote or bracket.";
+            return analysis;
+        }
+        catch (ArgumentException)
+        {
+            analysis.Error = "Invalid JSON. A key is used more than once.";
+            return analysis;
+        }
+
+        if (parsed is not JsonObject obj)
+        {
+            analysis.Error = "The whole file must be one JSON object, for example { }.";
+            return analysis;
+        }
+
+        foreach (KeyValuePair<string, JsonNode?> pair in obj)
+        {
+            if (!ByKey.TryGetValue(pair.Key, out FlagDef? def))
+            {
+                analysis.UnknownKeys.Add(pair.Key);
+                analysis.Extras[pair.Key] = pair.Value?.DeepClone();
+                continue;
+            }
+
+            string? value = NormalizeValue(def, pair.Value, out string? error);
+            if (error != null)
+            {
+                analysis.Invalid.Add(error);
+                continue;
+            }
+
+            analysis.Values[def.Key] = value!;
+        }
+
+        int renderOn = RenderApiKeys.Count(key =>
+            analysis.Values.TryGetValue(key, out string? value) && value == "True");
+
+        if (renderOn > 1)
+        {
+            analysis.Invalid.Add("Pick at most one render API flag: Direct3D 11, Vulkan or OpenGL.");
+        }
+
+        if (analysis.Values.TryGetValue("FIntFRMMinGrassDistance", out string? minRaw) &&
+            analysis.Values.TryGetValue("FIntFRMMaxGrassDistance", out string? maxRaw) &&
+            int.Parse(minRaw, CultureInfo.InvariantCulture) > int.Parse(maxRaw, CultureInfo.InvariantCulture))
+        {
+            analysis.Invalid.Add("Grass start distance cannot be greater than the grass end distance.");
+        }
+
+        analysis.Ok = true;
+        return analysis;
+    }
+
+    public static FlagCheck Check(string? text)
+    {
+        FlagAnalysis analysis = Analyze(text);
+
+        if (!analysis.Ok)
+        {
+            return new FlagCheck
+            {
+                Valid = false,
+                Error = analysis.Error,
+                Analysis = analysis,
+            };
+        }
+
+        if (analysis.Invalid.Count > 0)
+        {
+            return new FlagCheck
+            {
+                Valid = false,
+                Error = string.Join(" ", analysis.Invalid),
+                Analysis = analysis,
+            };
+        }
+
+        string? warning = null;
+
+        if (analysis.UnknownKeys.Count > 0)
+        {
+            string names = string.Join(", ", analysis.UnknownKeys.Take(3));
+            string tail = analysis.UnknownKeys.Count > 3 ? $" and {analysis.UnknownKeys.Count - 3} more" : "";
+            string verb = analysis.UnknownKeys.Count == 1 ? "is" : "are";
+            warning = $"{names}{tail} {verb} not on Roblox's allowlist and will be ignored.";
+        }
+
+        return new FlagCheck
+        {
+            Valid = true,
+            Warning = warning,
+            Analysis = analysis,
         };
     }
 
-    public static string? Validate(IReadOnlyDictionary<string, string> selected)
+    public static string BuildJson(IReadOnlyDictionary<string, string> values, JsonObject? extras = null)
     {
+        var root = new JsonObject();
+
         foreach (FlagDef def in Catalog)
         {
-            if (!selected.TryGetValue(def.Key, out string? raw) || raw == null)
+            if (values.TryGetValue(def.Key, out string? value) && value != null)
             {
-                continue;
+                root[def.Key] = value;
             }
+        }
+
+        if (extras != null)
+        {
+            foreach (KeyValuePair<string, JsonNode?> pair in extras)
+            {
+                if (!root.ContainsKey(pair.Key))
+                {
+                    root[pair.Key] = pair.Value?.DeepClone();
+                }
+            }
+        }
+
+        return root.ToJsonString(PrettyOptions) + "\n";
+    }
+
+    public static string? Pretty(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return null;
+        }
+
+        try
+        {
+            JsonNode? node = JsonNode.Parse(text);
+
+            if (node is not JsonObject obj)
+            {
+                return null;
+            }
+
+            return obj.ToJsonString(PrettyOptions) + "\n";
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    public static string? AddFlag(string text, string key, string value)
+    {
+        FlagAnalysis analysis = Analyze(text);
+        if (!analysis.Ok)
+        {
+            return null;
+        }
+
+        try
+        {
+            JsonNode? node = JsonNode.Parse(text);
+
+            if (node is not JsonObject obj)
+            {
+                return null;
+            }
+
+            obj[key] = value;
+            return obj.ToJsonString(PrettyOptions) + "\n";
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    public static string? RemoveKeys(string text, IEnumerable<string> keys)
+    {
+        FlagAnalysis analysis = Analyze(text);
+        if (!analysis.Ok)
+        {
+            return null;
+        }
+
+        try
+        {
+            JsonNode? node = JsonNode.Parse(text);
+
+            if (node is not JsonObject obj)
+            {
+                return null;
+            }
+
+            foreach (string key in keys)
+            {
+                obj.Remove(key);
+            }
+
+            return obj.ToJsonString(PrettyOptions) + "\n";
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    public static string ValuesText(FlagDef def) => def.Kind switch
+    {
+        FlagKind.Toggle => "True or False",
+        FlagKind.Choice => string.Join(", ", def.Allowed!),
+        _ => $"{def.Min} to {def.Max}",
+    };
+
+    public static string BuildSchemaJson()
+    {
+        var properties = new JsonObject();
+
+        var stringTest = new JsonObject { ["type"] = "string" };
+
+        foreach (FlagDef def in Catalog)
+        {
+            var property = new JsonObject();
+            property["if"] = stringTest.DeepClone();
 
             if (def.Kind == FlagKind.Toggle)
             {
-                if (raw != "true" && raw != "false")
+                var strings = new JsonArray();
+                strings.Add("True");
+                strings.Add("False");
+                strings.Add("true");
+                strings.Add("false");
+                property["then"] = new JsonObject { ["enum"] = strings };
+                property["else"] = new JsonObject { ["type"] = "boolean" };
+            }
+            else if (def.Kind == FlagKind.Choice)
+            {
+                var numbers = new JsonArray();
+                var strings = new JsonArray();
+
+                foreach (int allowed in def.Allowed!)
                 {
-                    return $"{def.Name}: expected true or false.";
+                    numbers.Add(allowed);
+                    strings.Add(allowed.ToString(CultureInfo.InvariantCulture));
                 }
 
-                continue;
+                property["then"] = new JsonObject { ["enum"] = strings };
+                property["else"] = new JsonObject { ["enum"] = numbers };
+            }
+            else
+            {
+                property["then"] = new JsonObject { ["pattern"] = RangePattern(def.Min, def.Max) };
+                property["else"] = new JsonObject
+                {
+                    ["type"] = "integer",
+                    ["minimum"] = def.Min,
+                    ["maximum"] = def.Max,
+                };
             }
 
-            if (!int.TryParse(raw, out int value))
-            {
-                return $"{def.Name}: enter a whole number.";
-            }
+            string tail = $"Accepted: {ValuesText(def)}.";
 
-            if (value < def.Min || value > def.Max)
-            {
-                return $"{def.Name}: must be between {def.Min} and {def.Max}.";
-            }
-
-            if (def.Allowed != null && !def.Allowed.Contains(value))
-            {
-                return $"{def.Name}: choose one of {string.Join(", ", def.Allowed)}.";
-            }
+            property["default"] = def.Sample;
+            property["description"] = $"{def.Name}: {def.Description} {tail}";
+            property["markdownDescription"] = $"**{def.Name}**\n\n{def.Description}\n\n{tail}";
+            properties[def.Key] = property;
         }
 
-        int renderApis = RenderApiKeys.Count(k => selected.TryGetValue(k, out string? v) && v == "true");
-        if (renderApis > 1)
+        var schema = new JsonObject
         {
-            return "Render API: pick only one of Direct3D 11, Vulkan or OpenGL.";
-        }
+            ["$schema"] = "http://json-schema.org/draft-07/schema#",
+            ["title"] = "ClientAppSettings",
+            ["description"] = "Roblox Player only applies the 18 flags on its allowlist. Other keys are ignored.",
+            ["type"] = "object",
+            ["additionalProperties"] = false,
+            ["properties"] = properties,
+        };
 
-        if (selected.TryGetValue("FIntFRMMinGrassDistance", out string? minRaw) &&
-            selected.TryGetValue("FIntFRMMaxGrassDistance", out string? maxRaw) &&
-            int.TryParse(minRaw, out int min) && int.TryParse(maxRaw, out int max) &&
-            min > max)
-        {
-            return "Grass: the start distance cannot be greater than the end distance.";
-        }
-
-        return null;
+        return schema.ToJsonString();
     }
 
-    public static string BuildPreview(IReadOnlyDictionary<string, string> selected)
+    private static string RangePattern(int min, int max)
     {
-        var ordered = new JsonObject();
-        foreach (FlagDef def in Catalog)
+        if (min < 0 || max < min)
         {
-            if (selected.TryGetValue(def.Key, out string? value) && value != null)
+            return "^$";
+        }
+
+        var parts = new List<string>();
+
+        for (int digits = 1; digits <= 10; digits++)
+        {
+            int span = (int)Math.Min(max, Math.Pow(10, digits) - 1);
+            int low = Math.Max(min, digits == 1 ? 0 : (int)Math.Pow(10, digits - 1));
+
+            if (low <= span)
             {
-                ordered[def.Key] = value;
+                parts.Add(FixedRange(low, span, digits));
+            }
+
+            if (span >= max)
+            {
+                break;
             }
         }
 
-        return Serialize(ordered);
+        return "^(?:" + string.Join("|", parts) + ")$";
     }
 
-    public static (bool Ok, string Message) Save(IReadOnlyDictionary<string, string> selected)
+    private static string FixedRange(int lo, int hi, int digits)
     {
-        string? error = Validate(selected);
-        if (error != null)
+        string a = lo.ToString(CultureInfo.InvariantCulture).PadLeft(digits, '0');
+        string b = hi.ToString(CultureInfo.InvariantCulture).PadLeft(digits, '0');
+        return FixedRangeText(a, b);
+    }
+
+    private static string FixedRangeText(string lo, string hi)
+    {
+        if (lo == hi)
         {
-            return (false, error);
+            return lo;
+        }
+
+        int shared = 0;
+        while (shared < lo.Length && lo[shared] == hi[shared])
+        {
+            shared++;
+        }
+
+        if (shared > 0)
+        {
+            return lo[..shared] + FixedRangeText(lo[shared..], hi[shared..]);
+        }
+
+        int length = lo.Length;
+
+        if (length == 1)
+        {
+            return "[" + lo[0] + "-" + hi[0] + "]";
+        }
+
+        var parts = new List<string>
+        {
+            lo[0] + FixedRangeText(lo[1..], new string('9', length - 1)),
+        };
+
+        int first = lo[0] - '0' + 1;
+        int last = hi[0] - '0' - 1;
+
+        if (first <= last)
+        {
+            string head = first == last
+                ? first.ToString(CultureInfo.InvariantCulture)
+                : "[" + first.ToString(CultureInfo.InvariantCulture) + "-" + last.ToString(CultureInfo.InvariantCulture) + "]";
+            parts.Add(head + "[0-9]{" + (length - 1).ToString(CultureInfo.InvariantCulture) + "}");
+        }
+
+        parts.Add(hi[0] + FixedRangeText(new string('0', length - 1), hi[1..]));
+        return string.Join("|", parts);
+    }
+
+    public static (bool Ok, int Written, string? Error) WriteToInstalls(string jsonText)
+    {
+        string? pretty = Pretty(jsonText);
+
+        if (pretty == null)
+        {
+            return (false, 0, "Invalid JSON.");
         }
 
         IReadOnlyList<string> paths = TargetPaths();
@@ -342,108 +739,119 @@ public static class RobloxFlags
         {
             try
             {
-                JsonObject root = ReadObject(path) ?? new JsonObject();
-
-                foreach (FlagDef def in Catalog)
-                {
-                    root.Remove(def.Key);
-                    if (selected.TryGetValue(def.Key, out string? value) && value != null)
-                    {
-                        root[def.Key] = value;
-                    }
-                }
-
                 Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-                File.WriteAllText(path, Serialize(root), new UTF8Encoding(false));
+                File.WriteAllText(path, pretty, Utf8NoBom);
                 written++;
             }
             catch (Exception ex)
             {
-                failed.Add($"{Path.GetFileName(Path.GetDirectoryName(Path.GetDirectoryName(path)))}: {ex.Message}");
+                string version = Path.GetFileName(Path.GetDirectoryName(Path.GetDirectoryName(path))) ?? "Roblox";
+                failed.Add($"{version}: {ex.Message}");
             }
         }
 
         if (failed.Count > 0)
         {
-            return (false, $"Saved to {written} of {paths.Count} files. Failed: {string.Join("; ", failed)}");
+            return (false, written, string.Join("; ", failed));
         }
 
-        int count = Catalog.Count(def => selected.ContainsKey(def.Key));
-        return (true, count == 0
-            ? $"Cleared Krypt-managed flags in {written} files. Relaunch Roblox to apply."
-            : $"Saved {count} flags to {written} files. Relaunch Roblox to apply.");
+        return (true, written, null);
     }
 
-    private static string Serialize(JsonObject root)
+    public static string? ApplyForLaunch(RobloxInstall install, string? savedJson)
     {
-        return root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n";
-    }
-
-    private static JsonObject? ReadObject(string path)
-    {
-        if (!File.Exists(path))
+        if (string.IsNullOrWhiteSpace(savedJson))
         {
             return null;
         }
+
+        FlagCheck check = Check(savedJson);
+
+        if (!check.Valid)
+        {
+            return "Fast flags were skipped because the saved JSON is not valid.";
+        }
+
+        string? pretty = Pretty(savedJson);
+
+        if (pretty == null)
+        {
+            return "Fast flags were skipped because the saved JSON is not valid.";
+        }
+
+        string path = Path.Combine(install.Directory, "ClientSettings", "ClientAppSettings.json");
 
         try
         {
-            string text = File.ReadAllText(path);
-            return JsonNode.Parse(text) as JsonObject;
-        }
-        catch (JsonException)
-        {
-            string backup = path + ".bak";
-            try
-            {
-                File.Copy(path, backup, overwrite: true);
-            }
-            catch
-            {
-            }
-
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, pretty, Utf8NoBom);
             return null;
+        }
+        catch (Exception ex)
+        {
+            return "Fast flags were not applied: " + ex.Message;
         }
     }
 
-    private static Dictionary<string, string>? ReadFile(string path)
+    private static string? NormalizeValue(FlagDef def, JsonNode? node, out string? error)
     {
-        if (!File.Exists(path))
+        error = null;
+
+        if (node is not JsonValue value)
         {
+            error = $"{def.Key}: value must be a simple value.";
             return null;
         }
 
-        try
+        if (def.Kind == FlagKind.Toggle)
         {
-            using JsonDocument doc = JsonDocument.Parse(File.ReadAllText(path));
-            if (doc.RootElement.ValueKind != JsonValueKind.Object)
+            if (value.TryGetValue(out bool flag))
             {
-                return null;
+                return flag ? "True" : "False";
             }
 
-            var values = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (JsonProperty prop in doc.RootElement.EnumerateObject())
+            if (value.TryGetValue(out string? text) && bool.TryParse(text.Trim(), out bool parsed))
             {
-                string? value = prop.Value.ValueKind switch
-                {
-                    JsonValueKind.String => prop.Value.GetString(),
-                    JsonValueKind.True => "true",
-                    JsonValueKind.False => "false",
-                    JsonValueKind.Number => prop.Value.GetRawText(),
-                    _ => null,
-                };
-
-                if (value != null)
-                {
-                    values[prop.Name] = value;
-                }
+                return parsed ? "True" : "False";
             }
 
-            return values;
-        }
-        catch
-        {
+            error = $"{def.Key}: expected True or False.";
             return null;
         }
+
+        int number;
+
+        if (value.TryGetValue(out int whole))
+        {
+            number = whole;
+        }
+        else if (value.TryGetValue(out double real) && real == Math.Floor(real) && real >= int.MinValue && real <= int.MaxValue)
+        {
+            number = (int)real;
+        }
+        else if (value.TryGetValue(out string? text) &&
+                 int.TryParse(text.Trim(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int parsed))
+        {
+            number = parsed;
+        }
+        else
+        {
+            error = $"{def.Key}: expected a whole number.";
+            return null;
+        }
+
+        if (number < def.Min || number > def.Max)
+        {
+            error = $"{def.Key}: must be between {def.Min} and {def.Max}.";
+            return null;
+        }
+
+        if (def.Allowed != null && !def.Allowed.Contains(number))
+        {
+            error = $"{def.Key}: choose one of {string.Join(", ", def.Allowed)}.";
+            return null;
+        }
+
+        return number.ToString(CultureInfo.InvariantCulture);
     }
 }

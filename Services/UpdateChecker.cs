@@ -54,7 +54,7 @@ public static class UpdateChecker
             return null;
         }
 
-        // Tags like 1.1.1c are ordered 1.1.1 < 1.1.1a < 1.1.1b < 1.1.1c in the fourth part.
+        
         if (end < trimmed.Length && char.IsLetter(trimmed[end]) && parsed.Revision < 0)
         {
             int revision = char.ToLowerInvariant(trimmed[end]) - 'a' + 1;

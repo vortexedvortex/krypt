@@ -18,7 +18,7 @@ public sealed partial class MainWindow : Window
 {
     private const string DefaultSlug = "vortexedvortex/krypt";
 
-    // Window size in device-independent pixels.
+    
     private const int BaseWidth = 440;
     private const int BaseHeight = 184;
 
@@ -347,7 +347,7 @@ public sealed partial class MainWindow : Window
             return null;
         }
 
-        // Tags like 1.1.1c are ordered 1.1.1 < 1.1.1a < 1.1.1b < 1.1.1c in the fourth part.
+        
         if (end < trimmed.Length && char.IsLetter(trimmed[end]) && parsed.Revision < 0)
         {
             int revision = char.ToLowerInvariant(trimmed[end]) - 'a' + 1;
@@ -487,8 +487,8 @@ public sealed partial class MainWindow : Window
                 string relative = Path.GetRelativePath(stage, file);
                 if (string.Equals(relative, "KryptLauncher.exe", StringComparison.OrdinalIgnoreCase))
                 {
-                    // Can't overwrite the running bootstrapper. Park the new one next to it
-                    // and swap it in after the other files are in place.
+                    
+                    
                     File.Copy(file, Path.Combine(appDir, "KryptLauncher.exe.new"), overwrite: true);
                     continue;
                 }
@@ -534,7 +534,7 @@ public sealed partial class MainWindow : Window
 
     private static void TryReplaceSelf(string appDir)
     {
-        // A running exe can't be overwritten, but it can be renamed, then the new copy moves in.
+        
         ApplyPendingSelf(appDir);
     }
 

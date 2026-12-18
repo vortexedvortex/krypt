@@ -318,6 +318,8 @@ public sealed partial class LaunchPage : Page, IAnchorHost
 
         PruneOwned(state);
 
+        string? flagWarning = RobloxFlags.ApplyForLaunch(install, state.Settings.FlagsJson);
+
         int started = 0;
 
         for (int i = 0; i < want; i++)
@@ -406,11 +408,8 @@ public sealed partial class LaunchPage : Page, IAnchorHost
 
         if (started > 0)
         {
-            state.Report(started switch
-            {
-                1 => "Started 1 client.",
-                _ => $"Started {started} clients.",
-            });
+            string startedText = started == 1 ? "Started 1 client." : $"Started {started} clients.";
+            state.Report(flagWarning == null ? startedText : startedText + " " + flagWarning, flagWarning != null);
         }
 
         state.SetState(started == 0 ? RunState.Failed : RunState.Ready,

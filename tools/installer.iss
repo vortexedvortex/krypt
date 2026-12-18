@@ -1,6 +1,3 @@
-; Inno Setup script for the Krypt installer.
-; Built by tools\Release.ps1, which passes SourceDir, OutputDir, MyAppVersion and MyAppNumericVersion.
-
 #ifndef MyAppVersion
   #define MyAppVersion "0.0.0"
 #endif

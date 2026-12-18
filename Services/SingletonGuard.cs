@@ -11,9 +11,9 @@ public sealed class SingletonGuard : IDisposable
     private const uint FileMapRead = 0x0004;
     private const uint FileMapWrite = 0x0002;
 
-    // The current client creates ROBLOX_singletonEvent and keeps a second
-    // launch from opening its own window. It no longer creates
-    // ROBLOX_singletonMutex, but older clients still do.
+    
+    
+    
     private static readonly object _watchGate = new();
     private static CancellationTokenSource? _watch;
 
@@ -54,11 +54,11 @@ public sealed class SingletonGuard : IDisposable
 
     public string Status => !_enabled ? "Off" : _held ? "On" : "Waiting";
 
-    /// <summary>
-    /// Blocks a Roblox singleton name by creating a mutex with that name. The mutex is
-    /// not owned, so no thread affinity is needed. If a running client already owns the
-    /// name as an event, the name cannot be taken until that client closes.
-    /// </summary>
+    
+    
+    
+    
+    
     private void Start()
     {
         lock (_gate)
@@ -135,12 +135,12 @@ public sealed class SingletonGuard : IDisposable
         }
     }
 
-    /// <summary>
-    /// A new app-mode launch reads the window handle from the per-install shared memory
-    /// (exe path with backslashes replaced by underscores, ".shm") and hands off to that
-    /// window instead of opening. Clearing the handle before a launch lets the client
-    /// start as its own window; it writes its own handle back right after starting.
-    /// </summary>
+    
+    
+    
+    
+    
+    
     public static void PrepareLaunch(string exePath)
     {
         try
@@ -161,11 +161,11 @@ public sealed class SingletonGuard : IDisposable
         }
     }
 
-    /// <summary>
-    /// Keeps clearing the previous client's handle while the new client is starting, in
-    /// case the previous one writes it back late. Stops as soon as the new client has
-    /// written its own process id to the shared memory.
-    /// </summary>
+    
+    
+    
+    
+    
     public static void WatchLaunch(string exePath, Process process)
     {
         int pid = process.Id;

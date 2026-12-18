@@ -8,15 +8,15 @@ using System.Text.RegularExpressions;
 
 namespace Krypt.Services;
 
-/// <summary>
-/// Bypass for restricted countries. Creates a free Cloudflare WARP WireGuard
-/// tunnel (or takes a config the user pastes in Settings), forces it into a
-/// Roblox-only WireSock profile (split tunnel by app, so the rest of the PC
-/// stays on the normal connection), and connects it through the WireSock CLI.
-/// Windows has no built-in per-app VPN, so WireSock is the engine; when it is
-/// missing Krypt downloads the free installer from wiresock.net and sets it up
-/// itself.
-/// </summary>
+
+
+
+
+
+
+
+
+
 public static class RobloxBypassService
 {
     public const string ProfileName = "krypt-bypass";
@@ -66,11 +66,11 @@ public static class RobloxBypassService
         return null;
     }
 
-    /// <summary>
-    /// Makes the bypass work on a fresh install: if the WireSock CLI is missing,
-    /// fetch the official free x64 installer from wiresock.net, run it silently
-    /// behind one UAC prompt, and wait for the command line to appear.
-    /// </summary>
+    
+    
+    
+    
+    
     public static async Task<(bool Ok, string Message)> EnsureEngineAsync(
         IProgress<string>? progress = null, CancellationToken ct = default)
     {
@@ -132,7 +132,7 @@ public static class RobloxBypassService
         }
         catch
         {
-            // Offline, or the page markup changed. The pinned version still works.
+            
         }
 
         return FallbackVersion;
@@ -224,17 +224,17 @@ public static class RobloxBypassService
         }
     }
 
-    /// <summary>
-    /// Validates the pasted config and rewrites it for bypass use: MTU 1380
-    /// (smaller values drop game packets on these tunnels), full-tunnel
-    /// AllowedIPs when the config left them out, and the Roblox-only
-    /// AllowedApps split-tunnel rule appended to the peer.
-    /// </summary>
-    /// <summary>
-    /// Registers a free Cloudflare WARP device and returns a WireGuard config for it.
-    /// WARP is a full WireGuard endpoint without the UDP port filtering that free
-    /// VPNBook servers have, so Roblox game traffic (high UDP ports) gets through.
-    /// </summary>
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
     public static async Task<string> CreateWarpConfigAsync(CancellationToken ct = default)
     {
         (string privateKey, string publicKey) = NewWireGuardKey();
@@ -459,7 +459,7 @@ public static class RobloxBypassService
             lines.Add("AllowedIPs = 0.0.0.0/0, ::/0");
         }
 
-        // Trim trailing blanks, then pin the split-tunnel rule to the peer.
+        
         while (lines.Count > 0 && string.IsNullOrWhiteSpace(lines[^1]))
         {
             lines.RemoveAt(lines.Count - 1);

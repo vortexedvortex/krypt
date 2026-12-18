@@ -43,6 +43,8 @@ public sealed class Settings
 
     public bool AntiAfk { get; set; } = true;
 
+    public string FlagsJson { get; set; } = "";
+
     private static string Folder =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "KryptLauncher");
 

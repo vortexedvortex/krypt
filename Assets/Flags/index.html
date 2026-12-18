@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FFlags editor</title>
+<link rel="stylesheet" href="vs/editor/editor.main.css">
+<style>
+html, body {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #202020;
+}
+body.light {
+    background: #ffffff;
+}
+#editor {
+    position: absolute;
+    inset: 0;
+}
+#loading {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font: 14px "Segoe UI", sans-serif;
+    color: #a0a0a0;
+    pointer-events: none;
+}
+body.light #loading {
+    color: #666666;
+}
+body.ready #loading {
+    display: none;
+}
+</style>
+</head>
+<body>
+<div id="editor"></div>
+<div id="loading">Loading editor...</div>
+<script src="vs/loader.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
