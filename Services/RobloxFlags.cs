@@ -3,6 +3,7 @@ using System.IO;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Xml.Linq;
 
 namespace Krypt.Services;
 
@@ -248,6 +249,13 @@ public static class RobloxFlags
         Catalog.ToDictionary(def => def.Key, StringComparer.Ordinal);
 
     private static readonly UTF8Encoding Utf8NoBom = new(false);
+
+    private static readonly string GlobalSettingsPath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "Roblox",
+        "GlobalBasicSettings_13.xml");
+
+    private static readonly string GlobalSettingsBackupPath = GlobalSettingsPath + ".krypt-backup";
 
     private static readonly JsonSerializerOptions PrettyOptions = new()
     {
@@ -858,11 +866,135 @@ public static IReadOnlyList<string> TargetPaths()
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             File.WriteAllText(path, pretty, Utf8NoBom);
-            return null;
         }
         catch (Exception ex)
         {
             return "Fast flags were not applied: " + ex.Message;
+        }
+
+        if (File.Exists(GlobalSettingsBackupPath))
+        {
+            try
+            {
+                WritePotatoGlobalSettings();
+            }
+            catch (Exception ex)
+            {
+                return "Fast flags applied, but the small window setting failed: " + ex.Message;
+            }
+        }
+
+        return null;
+    }
+
+    public static string? ApplyPotatoLaunchSettings()
+    {
+        try
+        {
+            if (!File.Exists(GlobalSettingsPath))
+            {
+                return null;
+            }
+
+            if (!File.Exists(GlobalSettingsBackupPath))
+            {
+                File.Copy(GlobalSettingsPath, GlobalSettingsBackupPath);
+            }
+
+            WritePotatoGlobalSettings();
+            return null;
+        }
+        catch (Exception ex)
+        {
+            return ex.Message;
+        }
+    }
+
+    public static string? RestoreLaunchSettings()
+    {
+        if (!File.Exists(GlobalSettingsBackupPath))
+        {
+            return null;
+        }
+
+        try
+        {
+            File.Copy(GlobalSettingsBackupPath, GlobalSettingsPath, overwrite: true);
+            File.Delete(GlobalSettingsBackupPath);
+            return null;
+        }
+        catch (Exception ex)
+        {
+            return ex.Message;
+        }
+    }
+
+    private static void WritePotatoGlobalSettings()
+    {
+        string text = File.ReadAllText(GlobalSettingsPath);
+        XDocument doc = XDocument.Parse(text, LoadOptions.PreserveWhitespace);
+        XElement? props = doc.Root?.Element("Item")?.Element("Properties");
+
+        if (props == null)
+        {
+            throw new InvalidDataException("Unexpected GlobalBasicSettings layout.");
+        }
+
+        SetXmlValue(props, "int", "FramerateCap", "240");
+        SetXmlValue(props, "bool", "Fullscreen", "false");
+        SetXmlValue(props, "int", "GraphicsQualityLevel", "1");
+        SetXmlValue(props, "token", "SavedQualityLevel", "1");
+        SetXmlValue(props, "bool", "MaxQualityEnabled", "false");
+        SetXmlValue(props, "bool", "StartMaximized", "false");
+        SetXmlVector(props, "StartScreenPosition", "320", "180");
+        SetXmlVector(props, "StartScreenSize", "1280", "720");
+
+        File.WriteAllText(GlobalSettingsPath, doc.ToString(SaveOptions.DisableFormatting), Utf8NoBom);
+    }
+
+    private static void SetXmlValue(XElement props, string type, string name, string value)
+    {
+        XElement? el = props.Elements(type).FirstOrDefault(e => (string?)e.Attribute("name") == name);
+
+        if (el == null)
+        {
+            props.Add(new XElement(type, new XAttribute("name", name), value));
+        }
+        else
+        {
+            el.Value = value;
+        }
+    }
+
+    private static void SetXmlVector(XElement props, string name, string x, string y)
+    {
+        XElement? el = props.Elements("Vector2").FirstOrDefault(e => (string?)e.Attribute("name") == name);
+
+        if (el == null)
+        {
+            el = new XElement("Vector2", new XAttribute("name", name));
+            props.Add(el);
+        }
+
+        XElement? xe = el.Element("X");
+        XElement? ye = el.Element("Y");
+
+        if (xe == null)
+        {
+            el.Add(new XElement("X", x));
+        }
+        else
+        {
+            xe.Value = x;
+        }
+
+        if (ye == null)
+        {
+            el.Add(new XElement("Y", y));
+        }
+        else
+        {
+            ye.Value = y;
         }
     }
 

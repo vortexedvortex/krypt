@@ -18,6 +18,47 @@
             <controls:HeroHeader Title="Changes"
                                  Subtitle="Release notes." />
 
+            <TextBlock Style="{StaticResource SectionHeader}" Text="1.1.2e" Margin="0,0,0,8" />
+
+            <Border Style="{StaticResource CardGroup}">
+                <StackPanel Padding="16,14,16,16" Spacing="5">
+                    <Grid Margin="0,0,0,6">
+                        <TextBlock TextWrapping="Wrap" Text="Potato fps boost"
+                                   FontSize="13"
+                                   FontWeight="SemiBold"
+                                   Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                        <TextBlock TextWrapping="Wrap" Text="Dec 19"
+                                   HorizontalAlignment="Right"
+                                   FontSize="12"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </Grid>
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="•" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="FFlags: Potato now starts Roblox in a 1280x720 window at up to 240 FPS and sets graphics to level 1 in Roblox's own settings." />
+                    </Grid>
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="•" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="FFlags: Potato also gives Roblox higher CPU priority when launched from Krypt." />
+                    </Grid>
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="•" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="FFlags: Reset flags and the other presets put your normal Roblox window settings back." />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
             <TextBlock Style="{StaticResource SectionHeader}" Text="1.1.2d" Margin="0,0,0,8" />
 
             <Border Style="{StaticResource CardGroup}">
@@ -260,40 +301,6 @@
                         </Grid.ColumnDefinitions>
                         <TextBlock Text="•" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="FFlags: writes to shared ClientSettings and every installed version folder, keeps keys it does not manage, and backs up broken JSON files." />
-                    </Grid>
-                </StackPanel>
-            </Border>
-
-            <TextBlock Style="{StaticResource SectionHeader}" Text="1.1.1c" Margin="0,28,0,8" />
-
-            <Border Style="{StaticResource CardGroup}">
-                <StackPanel Padding="16,14,16,16" Spacing="5">
-                    <Grid Margin="0,0,0,6">
-                        <TextBlock TextWrapping="Wrap" Text="RDD: Player only"
-                                   FontSize="13"
-                                   FontWeight="SemiBold"
-                                   Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
-                        <TextBlock TextWrapping="Wrap" Text="Dec 16"
-                                   HorizontalAlignment="Right"
-                                   FontSize="12"
-                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                    </Grid>
-
-                    <Grid ColumnSpacing="8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="•" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="RDD: removed Studio builds and the Player / Studio picker. RDD only handles Roblox Player now." />
-                    </Grid>
-                    <Grid ColumnSpacing="8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="•" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="RDD: Browse opens at your current install folder instead of Documents." />
                     </Grid>
                 </StackPanel>
             </Border>

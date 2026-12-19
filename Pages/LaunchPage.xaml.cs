@@ -358,6 +358,17 @@ public sealed partial class LaunchPage : Page, IAnchorHost
 
                     candidate = Process.Start(psi);
 
+                    if (candidate != null)
+                    {
+                        try
+                        {
+                            candidate.PriorityClass = ProcessPriorityClass.High;
+                        }
+                        catch
+                        {
+                        }
+                    }
+
                     if (candidate != null && state.Guard.Enabled)
                     {
                         SingletonGuard.WatchLaunch(install.ExePath, candidate);

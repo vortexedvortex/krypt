@@ -684,6 +684,7 @@ public sealed partial class FlagsPage : Page, IAnchorHost
     {
         AppState state = AppState.Current;
         (bool ok, int removed, string? error) = RobloxFlags.ResetInstalls();
+        string? restoreError = RobloxFlags.RestoreLaunchSettings();
 
         state.Settings.FlagsJson = "";
         state.Save();
@@ -694,12 +695,13 @@ public sealed partial class FlagsPage : Page, IAnchorHost
         await SetEditorTextAsync("{}\n");
         await Task.Delay(350);
 
-        if (!ok)
+        if (!ok || restoreError != null)
         {
-            string failure = $"Reset in Krypt, but removing the Roblox config failed: {error}";
+            string failure = "Reset in Krypt, but cleaning Roblox files failed: " +
+                string.Join(" ", new[] { error, restoreError }.Where(x => !string.IsNullOrEmpty(x)));
             SetEditorStatus(failure, StatusKind.Error);
             SetGraphicsStatus(failure, StatusKind.Error);
-            state.Report("Fast flags reset, but Roblox files could not be removed.", true);
+            state.Report("Fast flags reset, but Roblox files could not be restored.", true);
             return;
         }
 
@@ -941,7 +943,7 @@ public sealed partial class FlagsPage : Page, IAnchorHost
         Border potato = BuildPresetCard(
             "Potato",
             "For old laptops and weak PCs.",
-            "Quality 1, textures 0, no anti-aliasing, simple meshes up close, no grass, flat gray sky, voxel lighting paused, Direct3D 11.",
+            "Quality 1, textures 0, no anti-aliasing, no grass, flat gray sky, runs in a 1280x720 window at up to 240 FPS.",
             null,
             "Use potato",
             RobloxFlags.PotatoPreset,
@@ -1052,7 +1054,22 @@ public sealed partial class FlagsPage : Page, IAnchorHost
 
         if (await SaveTextAsync(json))
         {
-            SetGraphicsStatus($"{label} applied. Relaunch Roblox to use it.", StatusKind.Ok);
+            if (label == "Potato")
+            {
+                string? launchError = RobloxFlags.ApplyPotatoLaunchSettings();
+                SetGraphicsStatus(launchError == null
+                    ? "Potato applied, starts in a 1280x720 window. Relaunch Roblox to use it."
+                    : "Potato applied, but the Roblox window setting failed: " + launchError,
+                    launchError == null ? StatusKind.Ok : StatusKind.Error);
+            }
+            else
+            {
+                string? restoreError = RobloxFlags.RestoreLaunchSettings();
+                SetGraphicsStatus(restoreError == null
+                    ? $"{label} applied. Relaunch Roblox to use it."
+                    : $"{label} applied, but restoring Roblox window settings failed: " + restoreError,
+                    restoreError == null ? StatusKind.Ok : StatusKind.Error);
+            }
         }
     }
 
