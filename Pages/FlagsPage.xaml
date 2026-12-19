@@ -36,34 +36,32 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <Grid Grid.Row="0" ColumnSpacing="8">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
+            <Grid Grid.Row="0" RowSpacing="8">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
 
                 <AutoSuggestBox x:Name="AutofillBox"
-                                Grid.Column="0"
-                                MaxWidth="340"
+                                Width="340"
                                 HorizontalAlignment="Left"
                                 PlaceholderText="Add a flag: type a name or key"
                                 QueryIcon="Add"
                                 TextChanged="Autofill_TextChanged"
                                 SuggestionChosen="Autofill_SuggestionChosen"
                                 QuerySubmitted="Autofill_QuerySubmitted" />
-                <Button Grid.Column="1" Content="Format" Click="Format_Click" />
-                <Button Grid.Column="2" Content="Clear" Click="Clear_Click" />
-                <Button x:Name="ResetEditorBtn"
-                        Grid.Column="3"
-                        Content="Reset flags"
-                        Click="Reset_Click" />
-                <Button Grid.Column="4"
-                        Content="Save and apply"
-                        Style="{StaticResource AccentButtonStyle}"
-                        Click="Save_Click" />
+
+                <StackPanel Grid.Row="1"
+                            Orientation="Horizontal"
+                            Spacing="8"
+                            HorizontalAlignment="Right">
+                    <Button Content="Format" Click="Format_Click" />
+                    <Button Content="Clear" Click="Clear_Click" />
+                    <Button Content="Reset flags" Click="Reset_Click" />
+                    <Button Content="Save and apply"
+                            Style="{StaticResource AccentButtonStyle}"
+                            Click="Save_Click" />
+                </StackPanel>
             </Grid>
 
             <Border Grid.Row="1"
@@ -136,7 +134,7 @@
                                    TextWrapping="Wrap"
                                    FontSize="13"
                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                   Text="Change a control or load a preset, then press Save and apply." />
+                                   Text="Change a control, then press Save and apply. Presets apply right away." />
                     </StackPanel>
                     <Button Grid.Column="1"
                             Content="Reset flags"

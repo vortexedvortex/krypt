@@ -495,20 +495,25 @@ public sealed partial class FlagsPage : Page, IAnchorHost
         }
 
         string text = await GetEditorTextAsync();
+        await SaveTextAsync(text);
+    }
+
+    private async Task<bool> SaveTextAsync(string text)
+    {
         FlagCheck check = RobloxFlags.Check(text);
 
         if (!check.Valid)
         {
             SetEditorStatus(check.Error ?? "Fix the JSON first.", StatusKind.Error);
             SetGraphicsStatus(check.Error ?? "Fix the JSON first.", StatusKind.Error);
-            return;
+            return false;
         }
 
         string? pretty = RobloxFlags.Pretty(text);
         if (pretty == null)
         {
             SetEditorStatus("Invalid JSON.", StatusKind.Error);
-            return;
+            return false;
         }
 
         AppState state = AppState.Current;
@@ -523,7 +528,7 @@ public sealed partial class FlagsPage : Page, IAnchorHost
             SetEditorStatus(failure, StatusKind.Error);
             SetGraphicsStatus(failure, StatusKind.Error);
             state.Report("Flags saved, but Roblox files could not be updated.", true);
-            return;
+            return false;
         }
 
         string message = written switch
@@ -537,6 +542,7 @@ public sealed partial class FlagsPage : Page, IAnchorHost
         SetEditorStatus(message + suffix, check.Warning != null ? StatusKind.Warning : StatusKind.Ok, check.Warning != null);
         SetGraphicsStatus(check.Warning != null ? "Saved. " + check.Warning : "Saved. Relaunch Roblox to apply.", check.Warning != null ? StatusKind.Warning : StatusKind.Ok);
         state.Report("Fast flags saved.");
+        return true;
     }
 
     private void Autofill_TextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
@@ -835,13 +841,6 @@ public sealed partial class FlagsPage : Page, IAnchorHost
         });
         text.Children.Add(new TextBlock
         {
-            Text = "Tip: " + def.Tip,
-            FontSize = 12,
-            Foreground = secondary,
-            TextWrapping = TextWrapping.Wrap,
-        });
-        text.Children.Add(new TextBlock
-        {
             Text = RobloxFlags.PresetSummary(def.Key),
             FontSize = 12,
             Foreground = secondary,
@@ -940,29 +939,29 @@ public sealed partial class FlagsPage : Page, IAnchorHost
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
         Border potato = BuildPresetCard(
-            "Potato preset",
-            "Bare bones Roblox for weak PCs and laptops. Squeezes out the most FPS Roblox allows.",
-            "Lowest quality, lowest textures, anti-aliasing off, simple shapes up close, no grass, flat gray sky, voxel updates paused, Direct3D 11 and DPI scaling off.",
+            "Potato",
+            "For old laptops and weak PCs.",
+            "Quality 1, textures 0, no anti-aliasing, simple meshes up close, no grass, flat gray sky, voxel lighting paused, Direct3D 11.",
             null,
-            "Use potato preset",
+            "Use potato",
             RobloxFlags.PotatoPreset,
             "Potato");
 
         Border balanced = BuildPresetCard(
-            "Balanced preset",
-            "A middle ground for mid-range PCs and laptops.",
-            "Quality 10, medium textures, 2x anti-aliasing, shorter detail distances, grass out to 500 studs with half movement, and Alt+Enter fullscreen.",
+            "Balanced",
+            "For mid-range cards.",
+            "Quality 10, textures 2, 2x anti-aliasing, detail distances 2000, grass out to 500 studs at half movement.",
             null,
-            "Use balanced preset",
+            "Use balanced",
             RobloxFlags.BalancedPreset,
             "Balanced");
 
         Border glorious = BuildPresetCard(
-            "Glorious preset",
-            "Makes Roblox look as good as the allowlist lets it.",
-            "Quality 21, max textures, 4x anti-aliasing, full detail distances, grass out to 1000 studs with full movement, native pixel UI and Alt+Enter fullscreen.",
-            "Needs 8 GB of graphics memory or more. Texture quality 3 can crash cards with 4 GB or less.",
-            "Use glorious preset",
+            "Glorious",
+            "Everything maxed.",
+            "Quality 21, textures 3, 4x anti-aliasing, detail distances 10000, grass out to 1000 studs at full movement, sharp UI on scaled screens.",
+            "Needs 8 GB of video memory. Textures at 3 can crash 4 GB cards.",
+            "Use glorious",
             RobloxFlags.GloriousPreset,
             "Glorious");
 
@@ -1037,7 +1036,7 @@ public sealed partial class FlagsPage : Page, IAnchorHost
         };
     }
 
-    private void ApplyPreset(string label, IReadOnlyDictionary<string, string> preset)
+    private async void ApplyPreset(string label, IReadOnlyDictionary<string, string> preset)
     {
         _graphicsValues.Clear();
         foreach (KeyValuePair<string, string> pair in preset)
@@ -1049,8 +1048,12 @@ public sealed partial class FlagsPage : Page, IAnchorHost
         ApplyGraphicsControls();
 
         string json = RobloxFlags.BuildJson(_graphicsValues);
-        _ = SetEditorTextAsync(json);
-        SetGraphicsStatus($"{label} preset loaded into the editor. Press Save and apply to use it.", StatusKind.Warning);
+        await SetEditorTextAsync(json);
+
+        if (await SaveTextAsync(json))
+        {
+            SetGraphicsStatus($"{label} applied. Relaunch Roblox to use it.", StatusKind.Ok);
+        }
     }
 
     private async Task SyncGraphicsAsync()
@@ -1079,7 +1082,7 @@ public sealed partial class FlagsPage : Page, IAnchorHost
         }
         else
         {
-            SetGraphicsStatus("Change a control or load a preset, then press Save and apply.", StatusKind.Normal);
+            SetGraphicsStatus("Change a control, then press Save and apply. Presets apply right away.", StatusKind.Normal);
         }
     }
 
